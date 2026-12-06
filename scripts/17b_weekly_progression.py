@@ -206,7 +206,9 @@ def snapshot(season: int, week: int, latest_week: int, live17, t10, t07, mutate=
         if uncut:
             raise RuntimeError(f"week {week}: {uncut} EDGE rows were not cut at week {week}")
         gets += _run("07_compute_player_ratings.py", ["--season", str(season)], sandbox)
-        gets += _run("10_compute_team_ratings.py", ["--season", str(season), "--through-week", str(week)], sandbox)
+        # A live season is in progress at every week, as in script 17; a finished one lets script 10 decide from the schedule.
+        live_flag = [] if finished else ["--in-progress"]
+        gets += _run("10_compute_team_ratings.py", ["--season", str(season), "--through-week", str(week), *live_flag], sandbox)
         if gets:
             raise RuntimeError(f"week {week}: the children made {gets} request(s); the weekly run must be cache-only")
 

@@ -716,6 +716,7 @@ week-N snapshot of season S (script 17b):
 season_in_progress(games, S, fbs) = unscored regular-season games with an FBS team, dated after the last scored one, >= 5
       (fbs = the teams table; games between two lower-division teams are not counted; IN_PROGRESS_MIN_FBS = 5,
        IN_PROGRESS_MIN_ALL = 20 when every game is counted)
+      or script 10 was run with --in-progress (v4.28.3): script 17 always passes it, 17b for a season with no scored postseason game
 ```
 
 The FBS limit exists because four 2025 games between two lower-division teams are stored as regular-season week 1 and dated 2025-12-13. A week-N

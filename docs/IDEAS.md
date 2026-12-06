@@ -205,6 +205,26 @@ from the data.
 
 **Raised by:** the owner (2026-11-17).
 
+## What if: flip a result and watch the ranking move
+
+Pick a team, click any game of the season, its own or somebody else's, and the whole earned order re-solves: the team's new rank, who
+it passes, and which other teams moved. Beside it, two lists made for each team: "the games that cost you most" (its own) and "who you
+should have been rooting for" (games it did not play).
+
+**Why it is interesting:** it makes "a win is worth what the team you beat has done" something a reader can touch. Measured through week
+14 (`scripts/explore_what_if.py`): Boise State is 15th. Beating San Diego State 22-20 in week 12 makes it 11th; Memphis (Navy, Temple)
+and Western Michigan (Miami (OH)) winning their close late losses makes it 12th; all four, 9th. Those three other games are worth 0.58
+points to Boise State against a mean of 0.04 for three close late games among teams it never played.
+
+**What must be true first:**
+- The design is agreed; it is page code (CLAUDE.md section 2). No new export is needed: `power_games_{season}.json` holds every
+  game, and the solve is one 139 by 139 system, done in the browser. A test must hold the browser's solve to the published numbers.
+- It moves the earned order, and power at most. The team rating is left out: a flipped game has no box score, so only its
+  results reading could move (22-20 for 20-22 is worth 0.1 of a point), and showing that as "the rating" would be half a number.
+- The page says what a flip does not do: the rest of the schedule stands, so a different conference-title matchup is not simulated.
+
+**Raised by:** the owner (2026-12-06).
+
 ## FCS, Division II and Division III: a results-only view
 
 About 2,800 games a season have no FBS team. They are already on disk (2025: D3-D3 1,215, D2-D2 876, FCS-FCS 691), but

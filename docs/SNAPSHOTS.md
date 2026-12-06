@@ -70,6 +70,8 @@ python scripts/21_export_contract.py                                      # data
 python scripts/22_freeze_snapshot.py                                      # data/snapshots/2026-wkNN-<release>/
 ```
 
+From the conference championships on, the live run keeps the in-season method (`--in-progress`, v4.28.3) until the normal chain rates the season.
+
 Freeze after the export, so the snapshot is exactly what the site is about to show, and commit it with the app's data.
 
 When a release changes the model mid-week, run 17, 12 and 22 again at the same week. The snapshot it writes is a `model` step:

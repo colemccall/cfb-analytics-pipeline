@@ -631,6 +631,7 @@ def compute_roster_splits(by_pos: dict, line_rating: float | None = None) -> dic
 # file. The team statistics are then summed from the box scores of weeks 1..N instead of read from /stats/season (the sums are
 # the same numbers: utils/box_scores.py), and the line unit is left out, because /stats/season/advanced has no weekly version.
 _THROUGH_WEEK = None
+_IN_PROGRESS = False          # set by --in-progress: the live run, whose season is being played until the normal chain rates it
 
 
 def team_season_rows(season: int, api_key: str) -> list:
@@ -1089,7 +1090,9 @@ def run_season(season: int, api_key: str) -> None:
     m_off = float(np.mean([h[0] for h in halves if h[0] is not None])) if any(h[0] is not None for h in halves) else None
     m_def = float(np.mean([h[1] for h in halves if h[1] is not None])) if any(h[1] is not None for h in halves) else None
     m_line = float(np.mean([v[0] for v in line_map.values() if v[0] is not None])) if line_map else None
-    in_progress = season_in_progress(read_raw("games"), season, fbs={int(t[0]) for t in teams})
+    # The live run says so itself (--in-progress, v4.28.3): after the conference championships only Army-Navy is left, fewer than
+    # IN_PROGRESS_MIN_FBS, and power would otherwise change method between two weeks of one live list.
+    in_progress = _IN_PROGRESS or season_in_progress(read_raw("games"), season, fbs={int(t[0]) for t in teams})
     pw = {t: partial_weight(tss_map[t].get("games")) if in_progress else 1.0 for t in tss_map}
     if any(w < 1.0 for w in pw.values()):
         print(f"  Season in progress: part-season readings keep {min(pw.values()):.2f}-{max(pw.values()):.2f} of their distance from the league mean")
@@ -1350,9 +1353,12 @@ def main() -> None:
     parser.add_argument("--through-week", type=int, default=None,
                         help="read the season as it stood after this regular-season week (weekly progression, v4.22): "
                              "team stats from the box scores through that week, no line unit")
+    parser.add_argument("--in-progress", action="store_true",
+                        help="rate the season as one still being played, whatever is left on the schedule (scripts 17 and 17b pass it)")
     args = parser.parse_args()
-    global _THROUGH_WEEK
+    global _THROUGH_WEEK, _IN_PROGRESS
     _THROUGH_WEEK = args.through_week
+    _IN_PROGRESS = args.in_progress
 
     if args.engine == "projected":
         run_projected_season(args.season)

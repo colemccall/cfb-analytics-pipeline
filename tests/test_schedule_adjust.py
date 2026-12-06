@@ -206,3 +206,10 @@ class TestSeasonInProgress:
         assert _s10.season_in_progress(g, 2025, fbs={1, 2})
         assert not _s10.season_in_progress(self._games(unscored_after=2, season=2025).assign(home_team_id=1, away_team_id=2), 2025, fbs={1, 2})
         assert _s10.IN_PROGRESS_MIN_FBS < 10 <= _s10.IN_PROGRESS_MIN_ALL
+
+    def test_the_live_run_says_it_is_in_progress_itself(self):
+        # v4.28.3: with Army-Navy alone left the schedule says "played", and the live list's power would change method between two weeks.
+        for name in ("17_live_season.py", "17b_weekly_progression.py"):
+            src = (Path(_s10.__file__).parent / name).read_text(encoding="utf-8")
+            block = src[:src.index('_run("10_compute_team_ratings.py"') + 160][-320:]
+            assert '"--in-progress"' in block, name

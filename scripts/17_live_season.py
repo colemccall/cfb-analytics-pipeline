@@ -308,7 +308,7 @@ def main() -> None:
             shutil.copytree(ROOT / "data" / sub, sandbox / sub)
         _run("06_compute_edge_scores.py", ["--season", str(args.season), "--in-progress"], sandbox, args.season, args.offline)
         _run("07_compute_player_ratings.py", ["--season", str(args.season)], sandbox, args.season, args.offline)
-        _run("10_compute_team_ratings.py", ["--season", str(args.season)], sandbox, args.season, args.offline)
+        _run("10_compute_team_ratings.py", ["--season", str(args.season), "--in-progress"], sandbox, args.season, args.offline)
         export = build_export(args.season, sandbox, progress)
     finally:
         if not args.keep_sandbox:
