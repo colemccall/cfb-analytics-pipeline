@@ -175,6 +175,22 @@ against each other and breaks the v4.27 condition that LSU stay outside the top 
 very different than some teams like kentucky or texas, who win close and lose big", so it is not explored further for now. Rerun
 `scripts/validate_earned_variants.py` after later weeks to watch whether Boise State's place and the SEC's hold.
 
+**Reopened 2026-12-06 by the owner:** results between conferences, postseason included, should count for more; Boise State belongs at
+20-25 as played, 15-20 with either the San Diego State win or stronger finishes by Memphis and Western Michigan, 10-15 with both; and the
+order should sit near the committee's. Measured through week 14 in `scripts/validate_earned_conference.py` (the settings are searched for
+those targets, so meeting them is not evidence):
+
+| Variant | Boise: played / SDSU / opponents / both | Later games (1,918) | Postseason (374) | Places off the committee 2024 / 25 / 26 |
+|---|---|---|---|---|
+| shipped | 15 / 11 / 12 / 9 | 70.70% | 56.68% | 3.1 / 3.4 / 2.6 |
+| conference term, ridge 25 | 22 / 14 / 19 / 12 | 70.86% | 57.49% | 3.6 / 3.1 / 3.4 |
+| conference term, ridge 8 | 24 / 20 / 24 / 17 | 71.01% | 58.82% | 4.5 / 2.8 / 4.1 |
+| one power/non-power gap, ridge 100 | 21 / 13 / 17 / 12 | 70.80% | 57.49% | 3.6 / 3.0 / 2.0 |
+| placebo: labels dealt at random (conference 8) | - | 70.78% | 56.07% | - |
+
+The conference term lifts the SEC (Texas 10-3 to 3rd, LSU 7-5 to 24th at ridge 25); the single gap does not. With bowls counted as games
+(ridge 8) the Big Ten passes the SEC in 2024 and 2025; on the regular season alone the SEC leads every year. Awaiting the owner's choice.
+
 ## Explain each team's two numbers: what lifts them, what holds them down
 
 A page under a team's schedule that explains the earned number (which results lift it, which hold it down, and how it is graded
