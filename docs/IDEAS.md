@@ -228,26 +228,6 @@ fetching before the first bowl, and the live labels ("through week 14") need a w
 
 **Raised by:** Claude (2026-12-06), from the owner's rule that the postseason counts.
 
-## What if: flip a result and watch the ranking move
-
-Pick a team, click any game of the season, its own or somebody else's, and the whole earned order re-solves: the team's new rank, who
-it passes, and which other teams moved. Beside it, two lists made for each team: "the games that cost you most" (its own) and "who you
-should have been rooting for" (games it did not play).
-
-**Why it is interesting:** it makes "a win is worth what the team you beat has done" something a reader can touch. Measured through week
-14 (`scripts/explore_what_if.py`): Boise State is 21st (v4.29). Beating San Diego State 22-20 in week 12 makes it 14th; Memphis (Navy, Temple)
-and Western Michigan (Miami (OH)) winning their close late losses makes it 17th; all four, 13th. Those three other games are worth 0.55
-points to Boise State against a mean of 0.04 for three close late games among teams it never played.
-
-**What must be true first:**
-- The design is agreed; it is page code (CLAUDE.md section 2). No new export is needed: `power_games_{season}.json` holds every
-  game, and the solve is one 139 by 139 system, done in the browser. A test must hold the browser's solve to the published numbers.
-- It moves the earned order, and power at most. The team rating is left out: a flipped game has no box score, so only its
-  results reading could move (22-20 for 20-22 is worth 0.1 of a point), and showing that as "the rating" would be half a number.
-- The page says what a flip does not do: the rest of the schedule stands, so a different conference-title matchup is not simulated.
-
-**Raised by:** the owner (2026-12-06).
-
 ## FCS, Division II and Division III: a results-only view
 
 About 2,800 games a season have no FBS team. They are already on disk (2025: D3-D3 1,215, D2-D2 876, FCS-FCS 691), but
@@ -269,6 +249,8 @@ is (D2 and D3 meet 3 to 5 times a season). A division that fails ships as standi
 
 ## Left this file
 
+- **What if: flip a result and watch the ranking move.** Built in v4.30 (Build Log `v4.30-what-if`). Not built: a link that saves or shares
+  a scenario.
 - **A QB game score where accuracy and turnover-heavy games count.** Built in v4.28 (Build Log `v4.28-qb-accuracy-turnovers`) on the
   owner's go: 5 per completion over the season's rate, 30 per interception beyond passing touchdowns, floored at 0. Same-game R2 0.3651
   to 0.3707, later-game 0.3983 to 0.3990; QB draft agreement 0.4493 to 0.4429.
