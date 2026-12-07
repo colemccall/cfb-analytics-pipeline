@@ -1415,6 +1415,7 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
     to be worth, and the difference (`over`). A team's results part is roughly the average of its `over` values, shrunk toward 0 for
     few games. Seasons before POWER_GAMES_FIRST_SEASON are not exported.
     """
+    from utils.api_client import cache_read
     from utils.results_rating import EARNED_BIG_GAME, EARNED_BONUS, EARNED_CAP, expected_value, game_value, title_games
 
     if season < POWER_GAMES_FIRST_SEASON and season not in T["live_teams"]:
@@ -1444,6 +1445,9 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
     g = games[(games["season"] == season) & (games["season_type"].isin(["regular", "postseason"]))]
     cur_conf = dict(zip(T["teams"]["id"], T["teams"]["conference"]))
     titles = title_games(g.to_dict("records"), lambda t: season_conf(t, season, cur_conf.get(t)), names, season)
+    # Which games count in a league's standings is the API's own flag (two members can meet outside them: Colorado State and Boise State,
+    # 2026 week 13). Read from the harvest's cache, 0 requests; without the cache no game is marked and What If gives no title-game hint.
+    league = {r["id"] for r in (cache_read("/games", {"year": season, "seasonType": "regular"}) or []) if r.get("conferenceGame")}
     out: dict = {}
     for _, x in g.iterrows():
         h, a = _i(x.get("home_team_id")), _i(x.get("away_team_id"))
@@ -1464,6 +1468,7 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
                 "earned_value": round(game_value(sign * m, EARNED_CAP, EARNED_BONUS), 1),
                 **({"post": True} if x.get("season_type") == "postseason" else {}),
                 **({"title": True} if x.get("id") in titles else {}),
+                **({"conf": True} if x.get("cfb_api_id") in league else {}),
                 **({"earned_weight": EARNED_BIG_GAME} if x.get("season_type") == "postseason" or x.get("id") in titles else {}),
             }
             if exp_home_blend is not None:

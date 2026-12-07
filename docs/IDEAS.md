@@ -249,8 +249,7 @@ is (D2 and D3 meet 3 to 5 times a season). A division that fails ships as standi
 
 ## Left this file
 
-- **What if: flip a result and watch the ranking move.** Built in v4.30 (Build Log `v4.30-what-if`). Not built: a link that saves or shares
-  a scenario.
+- **What if: flip a result and watch the ranking move.** Built in v4.30 (Build Log `v4.30-what-if`); saving and links in v4.30.1.
 - **A QB game score where accuracy and turnover-heavy games count.** Built in v4.28 (Build Log `v4.28-qb-accuracy-turnovers`) on the
   owner's go: 5 per completion over the season's rate, 30 per interception beyond passing touchdowns, floored at 0. Same-game R2 0.3651
   to 0.3707, later-game 0.3983 to 0.3990; QB draft agreement 0.4493 to 0.4429.
