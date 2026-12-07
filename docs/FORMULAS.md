@@ -749,3 +749,15 @@ one game; two in a finished season   the low-game rule, unchanged
 ```
 
 Scripts: `scripts/validate_earned_ranking.py`, `scripts/validate_two_game_rating.py`, and the no-recruiting-grade section of `scripts/validate_low_game_weights.py`.
+
+## v4.29 - the earned order: power gap, big games, week 8 (mirrors METHODS `earned-ranking`)
+
+```
+weight(game)  = EARNED_BIG_GAME 1.5 for a conference championship (title_games), bowl or playoff game, else 1
+earned        = ridge solve (team lambda 2) on every FBS game played, plus one unknown for power-conference teams against the rest
+                (EARNED_LAM_TIER 75); tier_part = gap x (in power conferences - share of teams in them), so an average team is 0
+earned_pre    = the same solve without the postseason; the playoff picture seeds by it
+power teams   = SEC, Big Ten, Big 12, ACC, Notre Dame; Pac-12/Pac-10 through 2023; Big East through 2012
+rank shown    = from week 8 of a season being played (CONFIG.RANKINGS_FIRST_WEEK)
+```
+After a change to these constants run `scripts/refresh_earned.py`, then 12 (all seasons), 21 and 22.

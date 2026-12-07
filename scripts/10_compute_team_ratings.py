@@ -47,7 +47,7 @@ from utils.api_client import load_api_key, fetch_sp_ratings_breakdown, fetch_tea
 from utils.seasons import ALL_SEASONS, REGULAR_SEASON_GAMES
 from utils.box_scores import fetch_season_rows
 from utils.line_unit import line_unit_rating
-from utils.results_rating import earned_ratings, power_components
+from utils.results_rating import EARNED_FIELDS, power_components, season_earned
 
 MODEL_VERSION = "v2.0-team"
 
@@ -940,17 +940,19 @@ def attach_power(rows: list, season: int, teams, with_results: bool = True, qual
     conf_of = lambda t: season_conf.get(int(t)) or cur_conf.get(int(t))   # noqa: E731
     if quality is None:
         quality = {int(r["team_id"]): r["overall_rating"] for r in rows if r["overall_rating"] is not None}
-    games = []
+    games, every = [], []
     if with_results:
         g = read_raw("games")
         if not g.empty:
-            games = g[(g["season"] == season) & (g["season_type"] == "regular")].to_dict("records")
+            every = g[(g["season"] == season) & g["season_type"].isin(["regular", "postseason"])].to_dict("records")
+            games = [x for x in every if x["season_type"] == "regular"]          # power counts the regular season only
     parts, info = power_components(games, quality, conf_of)
-    earned = earned_ratings(games, quality, conf_of) if games else {}       # the earned order (v4.27): results only, in every season
+    earned = season_earned(every, quality, conf_of, season, {int(t[0]): t[1] for t in teams}) if games else {}    # results only, in every season
     for r in rows:
         p = parts.get(int(r["team_id"]))
         e = earned.get(int(r["team_id"]))
-        r["earned_rating"] = round(e, 2) if e is not None else None
+        for key in EARNED_FIELDS:
+            r[key] = e[key] if e else None
         r["power_rating"] = round(p["power"], 2) if p else None
         r["rating_part"] = round(p["rating_part"], 2) if p else None
         r["conf_part"] = round(p["conf_part"], 2) if p else None

@@ -57,7 +57,7 @@ def flip(idx):
 
 
 def earned(games):
-    return rr.earned_ratings(games, LIVE, CONF)
+    return rr.earned_ratings(games, LIVE, CONF, SEASON, {t[0]: t[1] for t in teams})
 
 
 def power(games):

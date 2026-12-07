@@ -45,6 +45,7 @@ import pandas as pd
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
+from utils.results_rating import EARNED_FIELDS  # noqa: E402
 from utils.store import fill_shutouts  # noqa: E402
 
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
@@ -202,7 +203,7 @@ def build_export(season: int, sandbox: Path, progress: dict) -> dict:
             "wins": int(w), "losses": int(l),
             "overall_rating": ovr,
             "power_rating": float(t["power_rating"]) if "power_rating" in t and pd.notna(t["power_rating"]) else None,
-            "earned_rating": float(t["earned_rating"]) if "earned_rating" in t and pd.notna(t["earned_rating"]) else None,
+            **{k: float(t[k]) if k in t and pd.notna(t[k]) else None for k in EARNED_FIELDS},
             "results_rating": float(t["results_rating"]) if "results_rating" in t and pd.notna(t["results_rating"]) else None,
             "rating_part": float(t["rating_part"]) if "rating_part" in t and pd.notna(t["rating_part"]) else None,
             "conf_part": float(t["conf_part"]) if "conf_part" in t and pd.notna(t["conf_part"]) else None,

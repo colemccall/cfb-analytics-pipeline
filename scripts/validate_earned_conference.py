@@ -40,7 +40,7 @@ def solve(games, season, cf=None, cap=7.0, bonus=12.0, lam=2.0, lam_conf=1e9, cr
     pw = {t: float(power_team(t, cf[t], season)) for t in ids}
     ix, cx = {t: i for i, t in enumerate(ids)}, {c: n + i for i, c in enumerate(cs)}
     A, y, w = np.zeros((len(gs), n + nc + 2)), np.zeros(len(gs)), np.ones(len(gs))
-    for k, (h, a, m, neutral, _) in enumerate(gs):
+    for k, (h, a, m, neutral, *_) in enumerate(gs):
         A[k, ix[h]] += 1; A[k, ix[a]] -= 1; A[k, cx[cf[h]]] += 1; A[k, cx[cf[a]]] -= 1
         A[k, -2] = pw[h] - pw[a]
         A[k, -1] = 0 if neutral else 1
@@ -63,6 +63,7 @@ V = [("shipped (no term)", {})] + [(f"conference {r}", dict(lam_conf=r)) for r i
 
 
 def backtest(kw, post, rng=None):
+    """(winner share, mean miss, games, power against non-power games) on later games or the postseason; rng deals the labels out (placebo)."""
     rows = []
     for s in SEASONS:
         g = ver.reg(s)
@@ -93,6 +94,7 @@ print("2026 weeks", max(x["week"] for x in g26), "games", len(g26))
 
 
 def flipped(pairs):
+    """2026 with each (week, team, team) game won by the other side."""
     out = []
     for x in g26:
         hit = any(x["week"] == w and {x["home_team_id"], x["away_team_id"]} == {SID[a], SID[b]} for w, a, b in pairs)

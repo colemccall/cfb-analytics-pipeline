@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from utils import results_rating as rr
 from utils.results_rating import BONUS, CAP, EARNED_BONUS, EARNED_CAP, earned_ratings, game_value, power_components
 
 APP_DATA = Path(__file__).parent.parent.parent / "cfb-analytics-app" / "data"
@@ -67,3 +68,44 @@ class TestPublished:
         g = next(iter(games.values()))[0]
         m = g["margin"]
         assert g["earned_value"] == pytest.approx(game_value(m, EARNED_CAP, EARNED_BONUS), abs=0.05)
+
+
+class TestBigGamesAndPowerGap:
+    """v4.29: title, bowl and playoff games count as EARNED_BIG_GAME games; one measured gap separates power-conference teams from the rest."""
+    CONF = staticmethod(lambda t: {1: "SEC", 2: "SEC", 3: "Sun Belt", 4: "Sun Belt"}[t])
+    NAMES = {1: "A", 2: "B", 3: "C", 4: "D"}
+
+    def test_who_is_a_power_team_depends_on_the_season(self):
+        conf = {1: "Pac-12", 2: "Big East", 3: "FBS Independents", 4: "ACC"}.get
+        names = {3: "Notre Dame"}
+        assert rr.power_teams([1, 2, 3, 4], conf, 2012, names) == {1, 2, 3, 4}
+        assert rr.power_teams([1, 2, 3, 4], conf, 2023, names) == {1, 3, 4}
+        assert rr.power_teams([1, 2, 3, 4], conf, 2026, names) == {3, 4}
+
+    def test_the_gap_comes_from_the_games_and_can_go_either_way(self):
+        won = [dict(_g(1, 3, 30, 0), season_type="regular"), dict(_g(2, 4, 30, 0), season_type="regular")]
+        lost = [dict(_g(1, 3, 0, 30), season_type="regular"), dict(_g(2, 4, 0, 30), season_type="regular")]
+        for games, sign in ((won, 1), (lost, -1)):
+            parts, info = rr.earned_parts(games, [1, 2, 3, 4], self.CONF, 2026, self.NAMES)
+            assert sign * info["tier_gap"] > 0
+            assert parts[1]["tier_part"] - parts[3]["tier_part"] == pytest.approx(info["tier_gap"])
+            assert sum(p["power"] for p in parts.values()) == pytest.approx(0, abs=1e-6)      # an average team is still 0
+
+    def test_a_bowl_moves_a_team_more_than_a_regular_game_and_the_seed_number_ignores_it(self):
+        base = [dict(_g(1, 2, 20, 10), season_type="regular"), dict(_g(3, 4, 20, 10), season_type="regular")]
+        bowl = [*base, dict(_g(1, 3, 10, 20), season_type="postseason")]
+        heavy = rr.earned_ratings(bowl, [1, 2, 3, 4], self.CONF, 2026, self.NAMES)
+        light = rr.earned_ratings(bowl, [1, 2, 3, 4], self.CONF, 2026, self.NAMES, big_game=1.0)
+        assert heavy[1] < light[1]
+        fields = rr.season_earned(bowl, [1, 2, 3, 4], self.CONF, 2026, self.NAMES)
+        before = rr.season_earned(base, [1, 2, 3, 4], self.CONF, 2026, self.NAMES)
+        assert fields[1]["earned_pre"] == before[1]["earned_pre"] == before[1]["earned_rating"] != fields[1]["earned_rating"]
+
+    def test_a_title_game_is_the_extra_game_after_the_schedule(self):
+        def g(i, week, date, h, a):
+            return dict(id=i, week=week, game_date=date, home_team_id=h, away_team_id=a, season_type="regular", home_score=None, away_score=None)
+        conf = lambda t: "SEC"   # noqa: E731
+        sched = [g(1, 1, "2026-09-05", 1, 2), g(2, 1, "2026-09-05", 3, 4), g(3, 13, "2026-11-28", 1, 3), g(4, 13, "2026-11-28", 2, 4)]
+        assert rr.title_games(sched, conf, self.NAMES, 2026) == set()
+        assert rr.title_games([*sched, g(5, 14, "2026-12-05", 1, 4)], conf, self.NAMES, 2026) == {5}
+        assert not rr.holds_title_game("Big 12", 2014) and rr.holds_title_game("Big 12", 2026) and not rr.holds_title_game(None, 2026)

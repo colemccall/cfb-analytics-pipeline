@@ -591,6 +591,8 @@ def export_team_ratings(T: dict, output_dir: Path, season: int) -> None:
             "results_games":    _i(r.get("results_games")),
             "power_rating":     _f(r.get("power_rating")),
             "earned_rating":    _f(r.get("earned_rating")),
+            "earned_pre":       _f(r.get("earned_pre")),      # before the bowls and the playoff: what the playoff picture seeds by
+            "earned_tier":      _f(r.get("earned_tier")),     # the power-conference gap inside earned_rating
             "rating_part":      _f(r.get("rating_part")),
             "conf_part":        _f(r.get("conf_part")),
             "home_edge":        _f(r.get("home_edge")),
@@ -1413,7 +1415,7 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
     to be worth, and the difference (`over`). A team's results part is roughly the average of its `over` values, shrunk toward 0 for
     few games. Seasons before POWER_GAMES_FIRST_SEASON are not exported.
     """
-    from utils.results_rating import EARNED_BONUS, EARNED_CAP, expected_value, game_value
+    from utils.results_rating import EARNED_BIG_GAME, EARNED_BONUS, EARNED_CAP, expected_value, game_value, title_games
 
     if season < POWER_GAMES_FIRST_SEASON and season not in T["live_teams"]:
         return
@@ -1440,6 +1442,8 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
         return
     names = dict(zip(T["teams"]["id"], T["teams"]["school"]))
     g = games[(games["season"] == season) & (games["season_type"].isin(["regular", "postseason"]))]
+    cur_conf = dict(zip(T["teams"]["id"], T["teams"]["conference"]))
+    titles = title_games(g.to_dict("records"), lambda t: season_conf(t, season, cur_conf.get(t)), names, season)
     out: dict = {}
     for _, x in g.iterrows():
         h, a = _i(x.get("home_team_id")), _i(x.get("away_team_id"))
@@ -1459,6 +1463,8 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
                 "value": round(val, 1), "expected": round(exp, 1), "over": round(val - exp, 1),
                 "earned_value": round(game_value(sign * m, EARNED_CAP, EARNED_BONUS), 1),
                 **({"post": True} if x.get("season_type") == "postseason" else {}),
+                **({"title": True} if x.get("id") in titles else {}),
+                **({"earned_weight": EARNED_BIG_GAME} if x.get("season_type") == "postseason" or x.get("id") in titles else {}),
             }
             if exp_home_blend is not None:
                 entry["expected_blend"] = round(sign * exp_home_blend, 1)

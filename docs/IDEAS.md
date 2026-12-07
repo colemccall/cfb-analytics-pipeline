@@ -189,7 +189,7 @@ those targets, so meeting them is not evidence):
 | placebo: labels dealt at random (conference 8) | - | 70.78% | 56.07% | - |
 
 The conference term lifts the SEC (Texas 10-3 to 3rd, LSU 7-5 to 24th at ridge 25); the single gap does not. With bowls counted as games
-(ridge 8) the Big Ten passes the SEC in 2024 and 2025; on the regular season alone the SEC leads every year. Awaiting the owner's choice.
+(ridge 8) the Big Ten passes the SEC in 2024 and 2025; on the regular season alone the SEC leads every year. **Decided the same day: the single gap, shipped in v4.29** (Build Log `v4.29-earned-power-gap-postseason`).
 
 ## Explain each team's two numbers: what lifts them, what holds them down
 
@@ -221,6 +221,13 @@ from the data.
 
 **Raised by:** the owner (2026-11-17).
 
+## Fetch the postseason in the weekly refresh
+
+`01b_refresh_in_season.py` asks for regular-season games only. Since v4.29 bowls and the playoff count in the earned order, so 2026's need
+fetching before the first bowl, and the live labels ("through week 14") need a word for them.
+
+**Raised by:** Claude (2026-12-06), from the owner's rule that the postseason counts.
+
 ## What if: flip a result and watch the ranking move
 
 Pick a team, click any game of the season, its own or somebody else's, and the whole earned order re-solves: the team's new rank, who
@@ -228,8 +235,8 @@ it passes, and which other teams moved. Beside it, two lists made for each team:
 should have been rooting for" (games it did not play).
 
 **Why it is interesting:** it makes "a win is worth what the team you beat has done" something a reader can touch. Measured through week
-14 (`scripts/explore_what_if.py`): Boise State is 15th. Beating San Diego State 22-20 in week 12 makes it 11th; Memphis (Navy, Temple)
-and Western Michigan (Miami (OH)) winning their close late losses makes it 12th; all four, 9th. Those three other games are worth 0.58
+14 (`scripts/explore_what_if.py`): Boise State is 21st (v4.29). Beating San Diego State 22-20 in week 12 makes it 14th; Memphis (Navy, Temple)
+and Western Michigan (Miami (OH)) winning their close late losses makes it 17th; all four, 13th. Those three other games are worth 0.55
 points to Boise State against a mean of 0.04 for three close late games among teams it never played.
 
 **What must be true first:**

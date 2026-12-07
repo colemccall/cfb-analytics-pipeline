@@ -423,3 +423,13 @@ reading moves.
 | A line fitted for two games | Rejected | 9.91, equal accuracy; better bias (-0.25 against +0.99), but a slope of 0.17 to 0.45, so performance counts for less, and six more constants. Max Cutforth about 75.6 instead of 83.0 |
 | His own level, believed entirely | Rejected | 12.95, bias -4.78; misses by 7 more below a level of 60 and runs 7.9 hot at 75 and up |
 | Keep the low-game rule and treat a missing recruiting grade as unknown | Not built for two games | 1,197 players with no grade were rated 35.5 and earned 66.7 the next year (recruited 54.4 to 63.9; gap 21.71, shuffled 0.41). Correcting the level cuts their miss from 31.18 to 6.22. It still stands for one game and finished seasons |
+
+## v4.29 - the earned order's power gap and big games
+
+| Option | Status | Why |
+|---|---|---|
+| One power/non-power gap, ridge 75, with title games at 1.5 | Shipped | Boise State 21 / 14 / 17 / 13 on the owner's four scenarios; 2.2 places off the committee in 2026 |
+| A level for every conference, ridge 25 | Rejected | Texas 10-3 to 3rd, LSU 7-5 to 24th; 3.4 places off the committee in 2026 |
+| The gap at ridge 100 | Replaced before shipping | 19th for Boise State once title games weigh 1.5 |
+| Big games at 2 or 3 | Rejected | The champion is first in 12 of 12 at any weight from 1; postseason picks fall to 55.88% and 54.55% |
+| Seed the playoff picture on the final order | Rejected | The field would be picked with its own bracket's results |
