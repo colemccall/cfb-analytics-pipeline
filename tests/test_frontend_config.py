@@ -57,6 +57,20 @@ def test_the_version_shown_is_the_newest_build_log_entry():
     assert m.group(1) == newest.group(1), f"config.js VERSION {m.group(1)} != newest Build Log entry {newest.group(1)}"
 
 
+def test_every_file_the_menu_loads_carries_the_release():
+    """Each local script and stylesheet in menu.html is loaded as ?v=<CONFIG.VERSION>.
+
+    GitHub Pages lets a browser keep a file for 10 minutes; without the release in the address a visitor after a push can run old
+    scripts, or old scripts beside a new page (v4.32.1: the owner saw none of v4.32 and could not tell why).
+    """
+    version = re.search(r'VERSION:\s*"([^"]+)"', APP_JS.read_text(encoding="utf-8")).group(1)
+    menu = (APP / "menu.html").read_text(encoding="utf-8")
+    loads = re.findall(r'(?:src|href)="((?:js|css)/[^"?]+)(?:\?v=([^"]*))?"', menu)
+    assert len(loads) > 30, "menu.html loads fewer files than expected"
+    stale = [f"{f} ?v={v or '(none)'}" for f, v in loads if v != version]
+    assert not stale, f"not loaded as ?v={version}: {stale}"
+
+
 def test_transfer_seasons_match_exported_files():
     """TRANSFER_SEASONS must list exactly the seasons with a transfers_{season}.json.
 
