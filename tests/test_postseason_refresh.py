@@ -1,0 +1,53 @@
+"""v4.33: the in-season refresh fetches the postseason, and a scored bowl no longer marks a season finished.
+
+01b's postseason games reach games.json for the earned order; their player and team box scores do not. Script 17b used to call a
+season finished as soon as a postseason game was scored, and then dropped the latest week's season totals (which for a season still
+being refreshed by 01b are regular-season only). Finished now means: the full harvest has written postseason totals.
+"""
+
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+
+
+def _load(name: str, alias: str):
+    spec = importlib.util.spec_from_file_location(alias, ROOT / "scripts" / name)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+_r01b = _load("01b_refresh_in_season.py", "refresh01b_v433")
+_s17b = _load("17b_weekly_progression.py", "weekly17b_v433")
+
+
+class TestPlannedCalls:
+    def test_the_postseason_games_are_fetched_and_their_box_scores_are_not(self):
+        calls = {(path, tuple(sorted(p.items()))) for _, path, p in _r01b.planned_calls(2026, [15])}
+        assert ("/games", (("seasonType", "postseason"), ("year", 2026))) in calls
+        assert not any(path in ("/games/players", "/games/teams") and dict(p).get("seasonType") == "postseason" for path, p in calls)
+
+
+class TestDateCut:
+    def _g(self, start, pts=(21, 14)):
+        return {"id": start, "startDate": start, "homePoints": pts[0], "awayPoints": pts[1]}
+
+    def test_a_late_kickoff_on_the_20th_counts_as_the_20th(self):
+        assert _r01b.local_date("2026-12-21T03:30:00.000Z") == "2026-12-20"   # 7:30 pm Pacific on the 20th
+        assert _r01b.local_date("2026-12-21T16:00:00.000Z") == "2026-12-21"
+
+    def test_scores_after_the_date_go_and_the_schedule_stays(self):
+        games = [self._g("2026-12-20T00:30:00.000Z"), self._g("2026-12-21T19:30:00.000Z"), self._g("2026-12-24T19:30:00.000Z", (None, None))]
+        out, cut = _r01b.cut_after(games, "2026-12-20")
+        assert cut == 1 and len(out) == 3
+        assert out[0]["homePoints"] == 21 and out[1]["homePoints"] is None and out[1]["awayPoints"] is None
+        assert games[1]["homePoints"] == 21                                    # the staged payload is not altered
+
+
+class TestFinishedSeason:
+    def test_finished_means_postseason_totals_not_a_scored_bowl(self):
+        stats = [{"season": 2026, "stat_type": "season_aggregate"}, {"season": 2026, "stat_type": "game_aggregate", "game_id": 9},
+                 {"season": 2025, "stat_type": "postseason_aggregate"}]
+        assert not _s17b.season_finished(stats, 2026)
+        assert _s17b.season_finished(stats, 2025)

@@ -156,8 +156,7 @@ def check_placebo(sandbox: Path, games: list, stats: list, season: int, week: in
     _write(sandbox / "raw" / "games.json", masked)
     latest_week = max(g["week"] for g in games if g.get("season") == season and g.get("season_type") == "regular"
                       and (g.get("home_score") is not None or g.get("away_score") is not None))
-    finished = any(g.get("season") == season and g.get("season_type") == "postseason"
-                   and (g.get("home_score") is not None or g.get("away_score") is not None) for g in games)   # 17b's rule
+    finished = t17b.season_finished(stats, season)   # 17b's rule
     adv_path = sandbox / "raw" / "team_advanced_season.json"
     adv = _read(adv_path)
 

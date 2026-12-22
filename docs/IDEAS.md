@@ -228,6 +228,9 @@ fetching before the first bowl, and the live labels ("through week 14") need a w
 
 **Raised by:** Claude (2026-12-06), from the owner's rule that the postseason counts.
 
+**Built in v4.33** (Build Log `v4.33-postseason-refresh`): games only, with a `--through` date. The live labels still say "week 15";
+`live_2026.json` now carries `postseason_completed` and `postseason_through` for whoever words them.
+
 ## FCS, Division II and Division III: a results-only view
 
 About 2,800 games a season have no FBS team. They are already on disk (2025: D3-D3 1,215, D2-D2 876, FCS-FCS 691), but
@@ -244,6 +247,43 @@ is (D2 and D3 meet 3 to 5 times a season). A division that fails ships as standi
 `#/divisions` screen. It is a separate number with its own `METHODS` entry, not a headline rating.
 
 **Raised by:** the owner (2026-11-16); parked for later on 2026-11-17.
+
+## Points left on the field: a game's missed opportunities, unit by unit
+
+After Boise State 18, Texas 44 (CFP first round, 2026-12-19) the owner asked whether a game's missed chances can be counted: a dropped
+70-yard touchdown on the second snap, two field goals and an extra point missed, two Texas drives kept alive by Boise penalties on
+would-be stops, two sacks where Manning was wrapped up and escaped. Each unit making three plays differently, the owner's read, wins
+by 20. The question is how many points each unit left, against what an average unit leaves, and whether that is skill or luck.
+
+**Measured on that one game (2026-12-22, `/plays` year 2026, postseason week 1, team Boise State: 187 plays, one request, not
+stored):**
+
+| Moment the owner named | In the play-by-play? | What it says |
+|---|---|---|
+| Missed field goals | yes | Two: 50 yards (Q1, 0-0) and 34 yards (Q2, 0-14), `Field Goal Missed`, distance in the text |
+| Missed extra point | yes | After Boen Phelps' 53-yard fumble return (Q3), "PAT failed" in the text; no play row of its own |
+| Penalties that undid a stop | yes, from the text | Q3 6:02, Texas 3rd and 10: incompletion, Roughing the Passer on Boise. Q3 2:03, Texas 2nd and 4: sack for -7 wiped out by Boise holding. Both drives ended in Texas touchdowns (34-12, 41-12). The text shows one on 3rd down and one on 2nd, not two 3rd-down sacks |
+| Dropped touchdown | **no** | The second snap reads "pass incomplete short right to #0 D.Riley thrown to BSU45". None of the game's 34 incompletions says "drop" |
+| Missed sacks / tackles | **no** | Not in any CFBD endpoint; missed tackles are already parked for this reason (CLAUDE.md §6) |
+
+So three of the five kinds can be counted from data CFBD has, and two (drops, broken tackles) cannot be counted at all.
+`ppa` (CFBD's expected-points change) is empty on every penalty and field-goal row, so the value of a miss needs our own
+expected-points table by down, distance and field position, fitted from the same play-by-play.
+
+**Why it is interesting:** it answers the question a fan asks after a loss: how much was execution and how much was the other team.
+It also splits a result by unit (offense, defense, special teams), which nothing on the site does today.
+
+**What must be true first (CLAUDE.md §1):**
+1. Harvest `/plays` by week (about 16 requests a season; size unmeasured) and check that the three countable kinds parse across a
+   season: misses per game against official kicking stats, and penalty-undid-a-stop rows against a hand count of a few games.
+2. Fit expected points from that data and check it against CFBD's `ppa` on the rows where both exist.
+3. **Skill or luck:** split-half (odd and even games) correlation of points left per team. If it is near zero, it is luck, and it
+   ships as a game recap ("Boise left N points against an average of M"), never as a rating input.
+4. Placebo: shuffle which team each missed kick and penalty belongs to within a week; a real signal should lose its relationship to
+   the next game's result, a noise one should not change.
+5. Baseline: does points left predict the next game better than the margin alone? If not, it does not enter any rating.
+
+**Raised by:** the owner (2026-12-22). Measured on one game, not built.
 
 ---
 

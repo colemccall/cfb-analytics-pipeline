@@ -121,6 +121,14 @@ def _run(script: str, args: list, sandbox: Path) -> int:
     return sum(1 for ln in text.splitlines() if ln.startswith("  GET"))
 
 
+def season_finished(stats: list, season: int) -> bool:
+    """A season is finished when its player totals include the postseason: script 01's full harvest writes postseason_aggregate
+    rows, the in-season refresh (01b) never does. Until v4.33 this was "a postseason game is scored", which was the same thing while
+    only script 01 fetched the postseason; once 01b fetched bowl scores (December 2026) one bowl would have dropped the regular-season
+    totals from the latest week of a season still in progress."""
+    return any(r.get("season") == season and r.get("stat_type") == "postseason_aggregate" for r in stats)
+
+
 def limit_to_week(sandbox: Path, season: int, games: list, week: int, latest_week) -> dict:
     """Cut the sandbox's stats and computed files to what was known after regular-season `week`; return what was cut.
     `latest_week` is the newest complete week of a season IN PROGRESS: only there are the season's totals (player and team
@@ -185,10 +193,9 @@ def snapshot(season: int, week: int, latest_week: int, live17, t10, t07, mutate=
         games = json.loads(gpath.read_text(encoding="utf-8"))
         if mutate is not None:
             mutate(games)
-        # A season whose postseason has been played is FINISHED: its season totals (player and team) include the postseason, so
-        # no week of it has totals in range (limit_to_week), and the scores of every non-regular game go with the later weeks'.
-        finished = any(g.get("season") == season and g.get("season_type") == "postseason"
-                       and (g.get("home_score") is not None or g.get("away_score") is not None) for g in games)   # a shutout stores one side's 0 as missing
+        # A FINISHED season's totals (player and team) include the postseason, so no week of it has totals in range
+        # (limit_to_week). The scores of every non-regular game go with the later weeks' either way.
+        finished = season_finished(json.loads((sandbox / "raw" / "stats.json").read_text(encoding="utf-8")), season)
         for g in games:
             # Postseason weeks are numbered 1, 2, ... again, so they must be matched on the type, not the week: before v4.25.1
             # their scores stayed in every snapshot and script 10 (which solves results from every scored game on file) read them.

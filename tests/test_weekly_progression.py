@@ -76,13 +76,16 @@ class TestBoxScoreTotals:
         season_tab = {}
         for r in api_client._get_list("x", "/stats/season", {"year": season}):
             season_tab.setdefault(r["team"], {})[r["statName"]] = float(r["statValue"] or 0)
-        games = max(v.get("games", 0) for v in season_tab.values())
         mine = {}
         for r in fetch_season_rows("x", season, through, api_client._get_list):
             mine.setdefault(r["team"], {})[r["statName"]] = r["statValue"]
-        if games > through:
-            pytest.skip(f"the season stats cover more than the {through} weeks compared")
-        bad = [(t, k, v, mine[t][k]) for t, d in season_tab.items() if t in mine for k, v in d.items()
+        # Compare only teams whose season line covers exactly the games summed. The old guard compared the most
+        # games any team had played with the number of weeks: postseason games add games but no regular-season
+        # weeks, so once bowls were fetched (2026-12-22) it ran and reported 1,206 false differences.
+        same = [t for t, d in season_tab.items() if t in mine and d.get("games") == mine[t].get("games")]
+        if len(same) < 0.5 * len([t for t in season_tab if t in mine]):     # FBS teams in both; box scores also hold FCS opponents
+            pytest.skip(f"fewer than half the teams' season stats cover only the {through} weeks compared")
+        bad = [(t, k, v, mine[t][k]) for t in same for k, v in season_tab[t].items()
                if k in mine[t] and abs(v - mine[t][k]) > 0.5]
         assert not bad, f"{len(bad)} statistics differ between /stats/season and the summed box scores, e.g. {bad[:3]}"
 
@@ -169,15 +172,40 @@ class TestWeeklyFiles:
                 assert abs(r["head"] - sum(r[k] * v for k, v in w.items())) < 0.11, (t["school"], r["week"])   # four values rounded to 0.1: up to 0.1 apart
 
     def test_the_last_week_matches_the_live_file(self):
-        """Players: identical (same games, same chain). Teams: only the line unit is missing, so within a point."""
+        """Players: identical (same games, same chain). Teams: only the line unit is missing, so only the
+        roster half may differ, and the headline within 1.5. (1.0 until v4.32.2: Old Dominion is 1.16 apart,
+        all of it the roster half, 82.5 against 75.8, where the line pulls a roster furthest down.)"""
         doc = _weekly("weekly_teams_2026.json")
         live = _weekly("live_2026.json")
         if doc["weeks"][-1] != live["through_week"]:
             pytest.skip("the weekly files are not at the live file's week - rerun script 17b")
+        if live.get("postseason_completed"):
+            # v4.33: the live file counts the bowls and the playoff; the replay never does (17b blanks every postseason score). The
+            # bowls enter the opponent strengths behind stats, results and the player readings, so only what reads the regular
+            # season alone can match: power, and the replay's earned against live earned_pre. Measured on the first run with 9
+            # FBS bowls: both 0.00 apart for all 138 teams; headline up to 1.73 (Florida Atlantic), players up to 1.2.
+            lrow = {str(t["team_id"]): t for t in live["teams"]}
+            for tid, t in doc["teams"].items():
+                w, lr = t["weeks"][-1], lrow.get(tid)
+                if lr is None:
+                    continue
+                for k, lk in (("power", "power_rating"), ("earned", "earned_pre")):
+                    if w.get(k) is not None and lr.get(lk) is not None:
+                        assert abs(w[k] - lr[lk]) < 0.05, (t["school"], k, w[k], lr[lk])
+            return
         lt = {str(t["team_id"]): t["overall_rating"] for t in live["teams"]}
         gaps = [abs(t["weeks"][-1]["head"] - lt[tid]) for tid, t in doc["teams"].items()
                 if tid in lt and t["weeks"][-1]["head"] is not None and lt[tid] is not None]
-        assert gaps and max(gaps) < 1.0, f"largest headline gap to the live file is {max(gaps):.2f}"
+        assert gaps and max(gaps) < 1.5, f"largest headline gap to the live file is {max(gaps):.2f}"
+        same = {"power": "power_rating", "earned": "earned_rating", "stats": "stats_half", "results": "results_half", "def": "defense_rating"}
+        lrow = {str(t["team_id"]): t for t in live["teams"]}
+        for tid, t in doc["teams"].items():
+            if tid not in lrow:
+                continue
+            w = t["weeks"][-1]
+            for k, lk in same.items():
+                if w.get(k) is not None and lrow[tid].get(lk) is not None:
+                    assert abs(w[k] - lrow[tid][lk]) < 0.2, (t["school"], k, w[k], lrow[tid][lk])   # the line unit touches the roster half only; stats measured up to 0.15 apart (Eastern Michigan)
         wp = _weekly("weekly_players_2026.json")
         lp = {str(p["player_id"]): p["overall_rating"] for p in live["players"]}
         pg = [abs(rows[-1][1] - lp[pid]) for pid, rows in wp["players"].items() if pid in lp and rows[-1][0] == live["through_week"]]

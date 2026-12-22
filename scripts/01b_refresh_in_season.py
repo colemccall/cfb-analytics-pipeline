@@ -4,6 +4,7 @@ Script 01 harvests a season end to end: every roster and every team's box scores
 a season only the newest week and the season totals have changed, so this script asks for exactly those:
 
     /games                  year, regular          every result of the season in one call (late corrections included)
+    /games                  year, postseason       bowls and the playoff, scheduled and played (v4.33: the earned order counts them)
     /games/players          year, week, regular    the week's player box scores, all teams in one call
     /games/teams            year, week, regular    the week's team box scores (script 10 sums them through a week)
     /stats/player/season    year, regular          season totals: the API cannot slice these by week, so they are
@@ -13,6 +14,11 @@ a season only the newest week and the season totals have changed, so this script
     /stats/season/advanced  year                   team advanced totals (script 09 → the line unit)
     /records                year                   conferences and records (scripts 06, 10, 17b)
     /ratings/sp             year                   SP+, a reference column only
+
+Postseason games go into games.json with season_type "postseason"; they feed the earned order only (earned_rating counts
+them x1.5, earned_pre and power leave them out). Their player and team box scores are NOT fetched: player ratings of a season in
+progress run on the regular-season totals, and only the full harvest (script 01) adds postseason totals, which is what marks a
+season finished for script 17b.
 
 Rosters and /teams are NOT fetched. Rosters come from the cache (the last full harvest); a week whose box scores name
 players the roster does not know shows up in the validation as unlinked entries, which is the signal to re-harvest
@@ -37,7 +43,7 @@ import hashlib
 import importlib.util
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -59,7 +65,8 @@ def staging_dir(season: int) -> Path:
 def planned_calls(season: int, weeks: list[int]) -> list[tuple[str, str, dict]]:
     """(name, path, params) for every request a refresh makes. The params are exactly those the reading scripts use,
     so a staged response lands on the cache key they look up."""
-    calls = [("games_regular", "/games", {"year": season, "seasonType": "regular"})]
+    calls = [("games_regular", "/games", {"year": season, "seasonType": "regular"}),
+             ("games_postseason", "/games", {"year": season, "seasonType": "postseason"})]
     for w in weeks:
         calls.append((f"games_players_w{w}", "/games/players", {"year": season, "week": w, "seasonType": "regular"}))
         calls.append((f"games_teams_w{w}", "/games/teams", {"year": season, "week": w, "seasonType": "regular"}))
@@ -103,8 +110,27 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def merge(season: int, weeks: list[int]) -> None:
-    """Install the staged responses in the cache and upsert them into data/raw/ (no requests)."""
+def local_date(start: str) -> str:
+    """The calendar date of a kickoff in US time: the API's startDate is UTC, so a late game on the 20th is dated the 21st. Eight
+    hours back puts every US kickoff (Hawaii's excepted) on its own evening."""
+    t = datetime.fromisoformat(start.replace("Z", "+00:00"))
+    return (t - timedelta(hours=8)).date().isoformat()
+
+
+def cut_after(games: list, through: str) -> tuple[list, int]:
+    """The games with the scores of those played after `through` (YYYY-MM-DD, US date) removed; the schedule stays. Returns the count cut."""
+    out, cut = [], 0
+    for g in games:
+        if g.get("startDate") and local_date(g["startDate"]) > through and (g.get("homePoints") is not None or g.get("awayPoints") is not None):
+            g = {**g, "homePoints": None, "awayPoints": None}
+            cut += 1
+        out.append(g)
+    return out, cut
+
+
+def merge(season: int, weeks: list[int], through: str | None = None) -> None:
+    """Install the staged responses in the cache and upsert them into data/raw/ (no requests). With `through`, postseason scores
+    of games played after that date are left out of games.json (the cache keeps the response as fetched)."""
     manifest, staged = load_staged(season)
     if manifest["season"] != season or sorted(manifest["weeks"]) != sorted(weeks):
         sys.exit(f"staging holds season {manifest['season']} weeks {manifest['weeks']}, not {season} {weeks}")
@@ -119,7 +145,12 @@ def merge(season: int, weeks: list[int]) -> None:
     player_id_map = {p["cfb_api_id"]: p["id"] for p in players if p.get("cfb_api_id")}
 
     print("games ...")
-    game_id_map = h01.save_games(staged["games_regular"], team_id_map, season)
+    post = [{**g, "_seasonType": "postseason"} for g in staged.get("games_postseason", [])]   # as fetch_games() tags them
+    if through:
+        post, n_cut = cut_after(post, through)
+        print(f"  postseason scores after {through} left out: {n_cut}")
+    game_id_map = h01.save_games(staged["games_regular"] + post, team_id_map, season)
+    print(f"  postseason: {len(post)} games, {sum(1 for g in post if g.get('homePoints') is not None)} scored")
 
     for w in weeks:
         print(f"per-game player stats, week {w} ...")
@@ -151,11 +182,12 @@ def main() -> None:
     step = ap.add_mutually_exclusive_group(required=True)
     step.add_argument("--stage", action="store_true", help="fetch into data/staging/{season}/ (makes the requests)")
     step.add_argument("--merge", action="store_true", help="install the staged responses (no requests)")
+    ap.add_argument("--through", help="with --merge: leave out postseason scores of games played after this US date (YYYY-MM-DD)")
     args = ap.parse_args()
     if args.stage:
         stage(args.season, args.weeks)
     else:
-        merge(args.season, args.weeks)
+        merge(args.season, args.weeks, args.through)
 
 
 if __name__ == "__main__":

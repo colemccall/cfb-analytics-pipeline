@@ -138,8 +138,14 @@ def season_progress(games: pd.DataFrame, season: int, fbs: set) -> dict:
             rec[int(tid)] = (w + won, l + (not won))
     weeks = complete_weeks(games, season, fbs)
     through = max(weeks) if weeks else 0
+    # The postseason is counted by the earned order only (v4.33); these say how much of it the file has seen.
+    post = games[(games["season"] == season) & (games["season_type"] == "postseason")
+                 & (games["home_team_id"].isin(fbs) | games["away_team_id"].isin(fbs))]
+    post_done = post[post["home_score"].notna() & post["away_score"].notna()]
     return {"scheduled": len(g), "completed": len(done), "through_week": through,
-            "games_after_through_week": int((done["week"] > through).sum()), "records": rec}
+            "games_after_through_week": int((done["week"] > through).sum()), "records": rec,
+            "postseason_completed": len(post_done), "postseason_scheduled": len(post),
+            "postseason_through": (str(post_done["game_date"].max()) if len(post_done) else None)}
 
 
 def live_roster(earned: pd.DataFrame, ps_all: pd.DataFrame, edge: pd.DataFrame) -> list:
@@ -266,6 +272,8 @@ def build_export(season: int, sandbox: Path, progress: dict) -> dict:
         "season": season, "through_week": progress["through_week"],
         "games_after_through_week": progress["games_after_through_week"],   # already counted, in a week not yet complete
         "games_completed": progress["completed"], "games_scheduled": progress["scheduled"],
+        "postseason_completed": progress["postseason_completed"], "postseason_scheduled": progress["postseason_scheduled"],
+        "postseason_through": progress["postseason_through"],   # date of the latest scored FBS bowl or playoff game (UTC date)
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "median_pace_factor": round(float(pace.median()), 3) if len(pace) else None,
         "players_rated": len(players),
