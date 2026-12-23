@@ -45,6 +45,7 @@ import pandas as pd
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
+from utils import opponent_strength as ostr  # noqa: E402
 from utils.results_rating import EARNED_FIELDS  # noqa: E402
 from utils.store import fill_shutouts  # noqa: E402
 
@@ -284,6 +285,59 @@ def build_export(season: int, sandbox: Path, progress: dict) -> dict:
     }
 
 
+def _script_module(file_name: str, alias: str):
+    """Import a numbered pipeline script as a module, for its anchor functions (results_to_ovr, edge_to_ovr)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(alias, ROOT / "scripts" / file_name)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def postseason_grades(season: int, sandbox: Path, export: dict) -> dict:
+    """{"teams": {team_id: {game_id: grade}}, "players": {player_id: {game_id: grade}}} for every scored bowl and playoff game, on
+    the scale and by the formulas of the weekly replay's game grades (utils/game_grades.py). v4.34.2: the replay covers the regular
+    season only, so a POST row had no grade; the live run already scores these games, so it grades them. The opponent's strength is
+    the live results solve (postseason included), as a week row uses that week's solve."""
+    from utils import game_grades as gg
+    games = fill_shutouts(_load(sandbox / "raw" / "games.json"))
+    games = games[games["season"] == season]
+    post = games[(games["season_type"] == "postseason") & games["home_score"].notna() & games["away_score"].notna()]
+    if post.empty:
+        return {"teams": {}, "players": {}}
+    t10 = _script_module("10_compute_team_ratings.py", "t10_post")
+    t07 = _script_module("07_compute_player_ratings.py", "t07_post")
+    teams_raw = _load(ROOT / "data" / "raw" / "teams.json")
+    scored = games[games["home_score"].notna() & games["away_score"].notna()].to_dict("records")
+    strength = ostr.solve(scored, gg.conf_lookup(sandbox, season, teams_raw), [int(t) for t in teams_raw["id"]])
+    by_id = {t["team_id"]: t for t in export["teams"]}
+    teams_out = {}
+    for g in post.to_dict("records"):
+        for me, opp, mine, theirs, venue in ((g["home_team_id"], g["away_team_id"], g["home_score"], g["away_score"], "home"),
+                                             (g["away_team_id"], g["home_team_id"], g["away_score"], g["home_score"], "away")):
+            if pd.isna(me) or int(me) not in by_id:
+                continue
+            opp_key = int(opp) if not pd.isna(opp) and int(opp) in strength else ostr.FCS
+            opp_s = strength[opp_key]["off"] + strength[opp_key]["dfn"]
+            v = "neutral" if g.get("neutral_site") == True else venue   # noqa: E712
+            home_edge = by_id[int(me)].get("home_edge") or 0.0
+            teams_out.setdefault(str(int(me)), {})[str(int(g["id"]))] = round(
+                gg.team_game_grade(mine - theirs, opp_s, home_edge, v, t10.results_to_ovr), 1)
+    players_out = {}
+    spath = sandbox / "raw" / "player_game_scores.json"
+    if spath.exists():
+        sc = pd.DataFrame(json.loads(spath.read_text(encoding="utf-8")))
+        sc = sc[sc["game_id"].isin(set(int(x) for x in post["id"]))]
+        ps = _load(sandbox / "raw" / "player_seasons.json")
+        ps = ps[ps["season"] == season][["id", "player_id"]].rename(columns={"id": "player_season_id"})
+        pg = {p["player_id"]: p["position_group"] for p in export["players"]}
+        for r in sc.merge(ps, on="player_season_id").itertuples():
+            pid = int(r.player_id)
+            if pid in pg:                                   # graded only for a player who holds a rating, as in a week row
+                players_out.setdefault(str(pid), {})[str(int(r.game_id))] = round(gg.player_game_grade(r.adj_score, pg[pid], t07.edge_to_ovr), 1)
+    return {"teams": teams_out, "players": players_out}
+
+
 def main() -> None:
     """Run the live chain in a private data copy and write live_{season}.json.
 
@@ -319,6 +373,7 @@ def main() -> None:
         _run("07_compute_player_ratings.py", ["--season", str(args.season)], sandbox, args.season, args.offline)
         _run("10_compute_team_ratings.py", ["--season", str(args.season), "--in-progress"], sandbox, args.season, args.offline)
         export = build_export(args.season, sandbox, progress)
+        export["postseason_grades"] = postseason_grades(args.season, sandbox, export)
     finally:
         if not args.keep_sandbox:
             shutil.rmtree(sandbox, ignore_errors=True)

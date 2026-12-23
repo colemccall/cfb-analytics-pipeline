@@ -65,10 +65,10 @@ from utils import opponent_strength as ostr  # noqa: E402
 from utils.store import fill_shutouts  # noqa: E402
 from utils.seasons import REGULAR_SEASON_GAMES  # noqa: E402
 from utils.stat_agg import META_KEYS, parse_stat_data  # noqa: E402
+from utils.game_grades import MARGIN_CAP, SEASON_GAMES, conf_lookup, player_game_grade, team_game_grade  # noqa: E402,F401
 
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
-MARGIN_CAP = 28.0        # the cap power uses on a game's margin (utils/results_rating.CAP)
-SEASON_GAMES = REGULAR_SEASON_GAMES   # a single game is graded as one game of this many
+# MARGIN_CAP, SEASON_GAMES and the two grade formulas live in utils/game_grades.py (v4.34.2), shared with script 17's bowl grades.
 
 
 def _module(file_name: str, alias: str):
@@ -78,34 +78,7 @@ def _module(file_name: str, alias: str):
     return m
 
 
-def team_game_grade(margin: float, opp_strength: float, home_edge: float, venue: str, results_to_ovr) -> float:
-    """One game as a team grade on the headline scale.
-
-    margin is the team's points scored less allowed; venue is "home", "away" or "neutral"; home_edge is power's home edge in
-    points; opp_strength is the opponent's off + dfn from the results solve at that week. The margin is capped at +-28, the home
-    edge is taken off a home team's margin and added to an away team's, and the opponent's strength is added back.
-    """
-    m = max(-MARGIN_CAP, min(MARGIN_CAP, float(margin)))
-    m += {"home": -home_edge, "away": home_edge}.get(venue, 0.0)
-    return float(results_to_ovr(m + opp_strength))
-
-
-def player_game_grade(adj_score: float, position_group: str, edge_to_ovr) -> float:
-    """One game's adjusted score as a rating: the whole season looking like it (sqrt(12) x the score) through the position anchors."""
-    return float(edge_to_ovr(math.sqrt(SEASON_GAMES) * float(adj_score), position_group))
-
-
-def _conf_lookup(sandbox: Path, season: int, teams_raw: pd.DataFrame):
-    """conf_of(team_id) as script 10 builds it: the season's harvested conference, else the team's current one; FCS has none."""
-    cur = dict(zip(teams_raw["id"], teams_raw["conference"]))
-    season_conf = {}
-    path = sandbox / "raw" / "team_records.json"
-    if path.exists():
-        rec = pd.DataFrame(json.loads(path.read_text(encoding="utf-8")))
-        if not rec.empty:
-            for r in rec[rec["season"] == season].dropna(subset=["team_id", "conference"]).itertuples():
-                season_conf[int(r.team_id)] = r.conference
-    return lambda t: None if t == ostr.FCS else (season_conf.get(int(t)) or cur.get(int(t)))
+_conf_lookup = conf_lookup      # moved to utils/game_grades.py in v4.34.2
 
 
 def _run(script: str, args: list, sandbox: Path) -> int:

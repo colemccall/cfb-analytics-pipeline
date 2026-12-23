@@ -792,3 +792,15 @@ weekly replay (17b)        unchanged: every postseason score and game row is dro
 ```
 Limit: the line unit reads /stats/season/advanced as fetched, which on 2026-12-22 may already hold the three bowls played after the
 12/20 cutoff (as /stats/season did). With the switch off, the v4.33.1 rule above applies again.
+
+## v4.34.2 - bowl and playoff game grades (mirrors METHODS `live-season`)
+
+Script 17 grades every scored postseason game with the weekly replay's formulas, moved unchanged to `utils/game_grades.py`:
+
+    team grade   = results_to_ovr( clamp(margin, ±28) ∓ home_edge + opp.off + opp.dfn )
+    player grade = edge_to_ovr( sqrt(12) × adj_score, position_group )
+
+The opponent's strength is the live results solve, postseason included. A player is graded only for a postseason game with a
+box-score line while he holds a rating. The export carries `postseason_grades: {teams: {team_id: {game_id: grade}}, players: {...}}`.
+The rating beside a POST row is the to-date rating, on the latest postseason game only: the replay has no postseason weeks, so
+an earlier bowl or playoff game has no rating of its own.

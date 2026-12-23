@@ -83,3 +83,26 @@ class TestSnapshotStep:
         assert _s22.classify(self._prev(), 15, "xyz", 0) == "model"
         with pytest.raises(_s22.Refused):
             _s22.classify(self._prev(), 15, "abc", None)
+
+
+class TestPostseasonGrades:
+    """v4.34.2: bowl and playoff games are graded by the replay's formulas, from one shared module."""
+
+    def test_the_replay_and_the_live_run_share_one_formula(self):
+        from utils import game_grades as gg
+        w = _load("17b_weekly_progression.py", "w17b_v4342")
+        assert w.team_game_grade is gg.team_game_grade and w.player_game_grade is gg.player_game_grade
+
+    def test_the_live_run_publishes_bowl_grades(self):
+        live = _load("17_live_season.py", "live17_v4342")
+        assert callable(live.postseason_grades)
+        src = (Path(__file__).parent.parent / "scripts" / "17_live_season.py").read_text(encoding="utf-8")
+        assert 'export["postseason_grades"] = postseason_grades(' in src
+
+    def test_no_postseason_means_no_grades(self, tmp_path):
+        import json
+        live = _load("17_live_season.py", "live17_v4342b")
+        (tmp_path / "raw").mkdir()
+        (tmp_path / "raw" / "games.json").write_text(json.dumps([{"id": 1, "season": 2026, "season_type": "regular", "week": 1,
+            "home_team_id": 1, "away_team_id": 2, "home_score": 21, "away_score": 7}]), encoding="utf-8")
+        assert live.postseason_grades(2026, tmp_path, {"teams": [], "players": []}) == {"teams": {}, "players": {}}
