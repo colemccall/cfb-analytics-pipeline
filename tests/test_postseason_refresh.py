@@ -56,3 +56,30 @@ class TestFinishedSeason:
                  {"season": 2025, "stat_type": "postseason_aggregate"}]
         assert not _s17b.season_finished(stats, 2026)
         assert _s17b.season_finished(stats, 2025)
+
+
+_s22 = _load("22_freeze_snapshot.py", "freeze22_v4341")
+
+
+class TestSnapshotStep:
+    """v4.34.1: bowls arrive inside week 15, so new postseason games are a data step, not 'nothing changed'."""
+
+    def _prev(self, post=None):
+        return {"id": "2026-wk15-v4.34", "week": 15, "model_fingerprint": "abc",
+                "games": {} if post is None else {"postseason_completed": post}}
+
+    def test_new_bowls_in_the_same_week_are_a_data_step(self):
+        assert _s22.classify(self._prev(9), 15, "abc", 12) == "data"
+        assert _s22.classify(self._prev(), 15, "abc", 12) == "data"          # a manifest from before the count was recorded
+
+    def test_the_same_bowls_and_model_are_refused(self):
+        import pytest
+        with pytest.raises(_s22.Refused):
+            _s22.classify(self._prev(12), 15, "abc", 12)
+
+    def test_no_postseason_keeps_the_week_rule(self):
+        import pytest
+        assert _s22.classify(self._prev(), 16, "abc", None) == "data"
+        assert _s22.classify(self._prev(), 15, "xyz", 0) == "model"
+        with pytest.raises(_s22.Refused):
+            _s22.classify(self._prev(), 15, "abc", None)

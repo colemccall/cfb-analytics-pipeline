@@ -13,7 +13,7 @@ team and player numbers of one completed week, stamped with the release, a finge
 
 What kind of step a snapshot is, against the season's previous one:
     first        the season's first snapshot
-    data         new games, same model fingerprint            (a week passed)
+    data         new games, same model fingerprint            (a week passed, or bowl games were played)
     model        same week, new fingerprint                   (a release changed the code; the change view's model step)
     data+model   both                                         (the change view must separate them with the replay, docs/SNAPSHOTS.md)
 A run that changes neither is refused (the numbers are already frozen), and so is a model change without a new release label
@@ -107,15 +107,20 @@ def verify(root: Path = SNAP_ROOT) -> list:
     return problems
 
 
-def classify(previous: dict | None, week: int, fingerprint: str) -> str:
-    """What kind of step the new snapshot is against the season's previous manifest; raises Refused when nothing changed."""
+def classify(previous: dict | None, week: int, fingerprint: str, postseason: int | None = None) -> str:
+    """What kind of step the new snapshot is against the season's previous manifest; raises Refused when nothing changed.
+
+    New data is a new week, or (v4.34.1) new postseason games inside the same week: bowls and the playoff all fall after the last
+    regular week, so in December the week stands still while games are played. A manifest from before v4.34.1 does not record the
+    postseason count, so against one the count reads as changed whenever this snapshot has one."""
     if previous is None:
         return "first"
-    same_week = int(previous["week"]) == int(week)
+    same_games = int(previous["week"]) == int(week) and (previous.get("games") or {}).get("postseason_completed") == postseason \
+        if postseason else int(previous["week"]) == int(week)
     same_model = previous["model_fingerprint"] == fingerprint
-    if same_week and same_model:
-        raise Refused(f"nothing changed since {previous['id']} (same week, same model fingerprint): the numbers are already frozen")
-    return "model" if same_week else "data" if same_model else "data+model"
+    if same_games and same_model:
+        raise Refused(f"nothing changed since {previous['id']} (same week and games, same model fingerprint): the numbers are already frozen")
+    return "model" if same_games else "data" if same_model else "data+model"
 
 
 def freeze(live: dict, source_name: str, source_text: str, release: str, fingerprint: str, root: Path = SNAP_ROOT,
@@ -132,7 +137,7 @@ def freeze(live: dict, source_name: str, source_text: str, release: str, fingerp
         raise Refused(f"{sid} already exists; a snapshot is never overwritten (a model change needs a new release label)")
     same_season = [e for e in index["snapshots"] if e["season"] == season]
     previous = json.loads((root / same_season[-1]["id"] / "manifest.json").read_text(encoding="utf-8")) if same_season else None
-    kind = classify(previous, week, fingerprint)
+    kind = classify(previous, week, fingerprint, live.get("postseason_completed"))
     teams, players = slim(live)
     texts = {"teams.json": _dump(teams), "players.json": _dump(players)}
     manifest = {
@@ -141,7 +146,8 @@ def freeze(live: dict, source_name: str, source_text: str, release: str, fingerp
         "frozen_at": now or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": {"file": source_name, "generated_at": live.get("generated_at"), "sha256": _sha(source_text)},
         "games": {"completed": live.get("games_completed"), "scheduled": live.get("games_scheduled"),
-                  "after_through_week": live.get("games_after_through_week")},
+                  "after_through_week": live.get("games_after_through_week"),
+                  "postseason_completed": live.get("postseason_completed")},
         "counts": {"teams": len(teams["rows"]), "players": len(players["rows"])},
         "files": {name: _sha(t) for name, t in texts.items()},
         **({"note": note} if note else {}),

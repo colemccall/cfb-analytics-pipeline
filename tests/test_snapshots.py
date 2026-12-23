@@ -48,7 +48,7 @@ class TestFreeze:
     def test_the_first_snapshot_is_written_with_its_stamp_and_listed(self, tmp_path):
         m = freeze(tmp_path, live())
         assert m["id"] == "2026-wk09-v1" and m["kind"] == "first" and m["previous"] is None
-        assert m["games"] == {"completed": 100, "scheduled": 300, "after_through_week": 4}
+        assert m["games"] == {"completed": 100, "scheduled": 300, "after_through_week": 4, "postseason_completed": None}   # v4.34.1 records the postseason count
         assert (tmp_path / "2026-wk09-v1" / "teams.json").exists() and S.verify(tmp_path) == []
         assert [e["id"] for e in S.read_index(tmp_path)["snapshots"]] == ["2026-wk09-v1"]
 
