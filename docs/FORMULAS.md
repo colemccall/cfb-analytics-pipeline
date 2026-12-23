@@ -804,3 +804,17 @@ The opponent's strength is the live results solve, postseason included. A player
 box-score line while he holds a rating. The export carries `postseason_grades: {teams: {team_id: {game_id: grade}}, players: {...}}`.
 The rating beside a POST row is the to-date rating, on the latest postseason game only: the replay has no postseason weeks, so
 an earlier bowl or playoff game has no rating of its own.
+
+## v4.36 - game win probability (mirrors METHODS `game-probability`; research only)
+
+    strength(team, before week w) = off + dfn, utils/opponent_strength.solve on the season's games with week index < w
+                                    (every postseason game sits after the last regular week)
+    gap_cur   = strength(home) - strength(away) this season before the week (0 in week 1); gap_prior = last season's final solve
+    t         = min(weeks played before the game, 10) / 10
+    logit P(home wins) = 0.27978*home + 0.08738*gap_prior + 0.03687*gap_cur - 0.06587*gap_prior*t + 0.06796*gap_cur*t
+    market    = sigmoid(-k * closing spread), k fitted on 2014-2020
+
+Fitted on 2014-2020, scored on 2021-2025 (3,972 FBS games): Brier 0.1863 against home-always 0.2425; on the 3,737 games with
+every benchmark, model 0.1854, market 0.1769, CFBD pregame WP 0.1768. Placebo refit on shuffled gaps 0.2400 (falls to the
+baseline). Calibration's worst bin misses ±5 by 1.0 point. Bowls and playoff (214 games): model 0.248, coin flip 0.249, market
+0.220, so no bracket odds are built on it. `scripts/25_game_probability.py`, `tests/test_game_probability.py`.

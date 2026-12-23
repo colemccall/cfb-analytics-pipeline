@@ -451,3 +451,15 @@ reading moves.
 | Live run reads regular season only (v4.33.1, switch off) | superseded | Built and measured the same day (replay identity 0.05); never pushed. Kept behind the switch. |
 | Wait for the title game and rate 2026 once as a finished season | rejected by the owner | Ratings would ignore the bowls for three weeks. |
 | Add postseason season totals (/stats/player/season postseason) | not done | Script 06 reads game rows; postseason totals would also mark 2026 finished for 17b. |
+
+## v4.36 - game win probability: options and what decided them
+
+| Option | Status | Measurement |
+|---|---|---|
+| Strength gaps solved before each week, last season as prior, five-coefficient logistic | Built (research) | Brier 0.1863 vs home-always 0.2425, market 0.1769, 2021-2025 out of sample |
+| Logistic on the end-of-season power gap | Rejected | Leaks the game's own result into its probability; not scored |
+| Playoff / bracket odds by Monte Carlo on these probabilities | Blocked | Postseason Brier 0.248 vs a coin flip's 0.249 (214 games); the market's 0.220 shows signal exists that public results lack |
+| The market spread as an input | Rejected | Would copy the benchmark |
+| Postseason features from data on disk: portal entrants (70+) before the bowl, coaching change, players drafted rounds 1-3 next spring | Rejected for now | Leave-one-season-out, 214 bowls 2021-2025: recalibrated model 0.2401; + portal 0.2379; + coach 0.2381; + draft proxy 0.2459; all three 0.2434; placebo 0.2516; market 0.2203. `scripts/research/post_features.py` |
+| Postseason availability (script 26: regulars absent from the bowl tagged drafted or portal-before) plus a late coaching change | Promising, upper bound, not shippable | 349 bowls 2016-2025 without 2022, leave-one-season-out: 0.2444 to 0.2341 (2021+: 0.2407 to 0.2211; market 0.2230). Gain 0.0103, 95% bootstrap -0.0009 to 0.0218. Absence comes from the bowl's own box score, so it is not available before kickoff. `scripts/research/post_availability.py` |
+| The same, also counting portal entries 1-60 days after the bowl (how 2025-26 sit-outs appear) | Promising, more hindsight | 0.2329 (2021+: 0.2197 against the market's 0.2230); gain 0.0116, 95% bootstrap 0.0003 to 0.0230 |

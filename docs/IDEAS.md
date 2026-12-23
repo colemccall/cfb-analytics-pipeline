@@ -303,3 +303,105 @@ It also splits a result by unit (offense, defense, special teams), which nothing
   days (105 days off; the next largest is 9, week 0). Those four come from CFBD itself as regular-season week 1, and no FBS rating reads them.
 - **Choose badge text by contrast, not by a luminance cut.** Built in v4.26.1 on the owner's go-ahead (Build Log
   `v4.26.1-badge-text-by-contrast`): black or white, whichever has the higher contrast with the fill, so every badge clears AA.
+
+## Kicker and punter single-game grades (measured 2026-12-22, not built)
+
+The owner asked what K/P game grades would look like. Measured on 2016-2025 game rows (player-seasons with 6+ games), using the
+production K/P composite (script 07 WEIGHTS, bounds, COMPOSITE_OVR_ANCHORS) applied to one game:
+
+| | one game vs rest of his season (Spearman) | shuffled | season rating reliability (split-half, Spearman-Brown) |
+|---|---:|---:|---:|
+| K | 0.111 | 0.003 | **0.275** (CB, the lowest rated position, is 0.591) |
+| P | 0.373 | -0.001 | 0.717 (between S 0.684 and LB 0.786) |
+
+- Kickers: 22% of games have no FG attempt, 35% have one, so a game's FG% is 0 or 100. A median season is 17 FGA.
+- By feature, K reliability: fg_pct 0.154 (50% of the weight), xp_pct 0.192, FGA/game 0.380, fg_long 0.526. The shipped season
+  K rating is mostly the noise of FG% on 17 kicks, with no distance adjustment: a 52-yard miss counts the same as a 25-yard one.
+- Punters: inside-20 rate 0.810, punts/game 0.752, gross average 0.693. Reliable, but punts per game and inside-20 rate depend
+  on the offense and field position, so reliability here may partly be the team. Not tested.
+
+Implication: a K game grade would be noise (0.11). A P game grade would carry some signal. The larger finding is the season K
+rating itself: the fix would be FG make probability by distance (expected points over an average kicker), which needs each
+kick's distance from play-by-play. Nothing fetches that for the archive today.
+
+**Owner's direction (2026-12-22), an idea only, not scheduled:** if built, the kicker rating is decided by distance (each kick
+against an average kicker's make rate from that distance) together with the type of miss: blocked, short, wide left or right.
+Play-by-play text carries these, e.g. "50 Yd Field Goal MISSED". The punter rating must read the situation: field position at
+the snap (a pooch from the opponent's 40 is not a 35-yard failure), score and time, and the return allowed. Before building:
+measure whether the distance-based kicker number is more consistent half to half than 0.275, and run the team placebo on the
+punter's situational number.
+
+### Explored with the data on disk (2026-12-22): distance-based kicker, situation-based punter
+
+**Data.** The API cache (`.cache/`) holds 1.23M play-by-play rows from earlier pulls: 2021 (887 games) and 2022-2025 (1,459-1,658
+games), with 20,455 FG attempts and 63,303 punts. `data/raw/plays.json` is empty. `player_wepa.json` holds CFBD's kicker PAAR
+(distance-adjusted points above replacement) for 2016-2025, 1,734 kicker-seasons. Scripts: `scripts/research/kp_*.py`.
+
+**Miss types.** Play text records blocked (561) or missed (4,847, with 51 returned). Direction is not recorded: 6 of the misses
+say "short" and 5 say "right". So "type of miss" can only mean blocked or not. Blocks run 1.8% at 17-29 yards and 4.3% at 50+.
+Leaving them out of the kicker's number changes nothing measurable (0.245 against 0.246).
+
+**Kicker: points over expected.** Make rate by distance, fitted leave-season-out (89.3% at 17-29 yards, 77.2% at 30-39, 62.9% at
+40-49, 47.8% at 50+). Each kick scores 3 x (made - expected). Kicker-seasons with 10+ attempts (1,003; median 17):
+
+| measure | split-half reliability |
+|---|---:|
+| raw FG% | 0.125 |
+| points over expected per attempt | 0.245 |
+| PLACEBO: expected make rate shuffled across kicks | 0.145 |
+| current composite (FG% .5, long .25, volume .1; no XP) on the same kicks | 0.221 |
+| POE .7 + longest make .3 | 0.368 |
+| POE .5 + longest make .25 + average attempt distance .25 | 0.483 |
+
+Who owns each piece, measured as carry-over to the next season on the same team:
+
+| | same kicker | new kicker | kicker changed teams (65) |
+|---|---:|---:|---:|
+| average attempt distance | 0.258 | 0.179 | 0.170 |
+| longest make | 0.367 | 0.171 | 0.261 |
+| points over expected | 0.200 | 0.090 | 0.359 |
+
+Average attempt distance is mostly the team (where its drives stall, how its coach decides), so the 0.483 combination borrows
+team context and should not be used. Points over expected belongs to the kicker. Longest make is about half kicker. Year over year
+for the same kicker: FG% 0.180, points over expected 0.230. The home-built total matches CFBD PAAR at r = 0.957 (639 matched), so
+PAAR, already on disk back to 2016, could stand in without fetching play-by-play. Even so, a kicker's best number is about as
+consistent as 0.25-0.37 against CB's 0.591: about 17 kicks a season is too few for anything better.
+
+**Punter: the situation.** Expected result from the punt spot (yard line, leave-season-out). From the opponent's 30-50 the gross
+average is 36.2 and the receiving team starts at its own 14.4; from the punting team's own 1-20 it is 43.4 and the 46.7.
+Punter-seasons with 20+ punts (1,199):
+
+| measure | split-half | placebo (shuffled within the yard line) | same punter next season | new punter, same team | punter changed teams (86) |
+|---|---:|---:|---:|---:|---:|
+| gross average, raw | 0.768 | | 0.557 | 0.297 | 0.366 |
+| gross over expected from the spot | 0.774 | -0.008 | 0.544 | 0.291 | 0.393 |
+| field position over expected (where the opponent starts) | 0.806 | -0.037 | 0.463 | **0.390** | 0.276 |
+
+Where the opponent starts is the most consistent, but most of that consistency stays with the team when the punter changes
+(0.390 against 0.463): coverage, returners and scheme. Gross over expected from the spot is the punter's leg (0.544 same
+punter, 0.291 new). The situation adjustment makes the number fair (a pooch from the opponent's 40 is no longer a 36-yard
+failure) without changing its consistency much.
+
+**Where it leaves the idea.** Kicker: points over expected per attempt plus some weight on longest make, from PAAR or play-by-play.
+That is twice as consistent as today's FG%-led formula and still the least consistent rating on the site. Punter: gross over
+expected from the spot. Not measured: PATs (they sit inside touchdown play text), weather and altitude, and 2016-2020 punts, which
+have no play-by-play on disk. Before any of this ships: the placebo above for the final formula, a re-anchor of the K and P
+`COMPOSITE_OVR_ANCHORS` (frozen constants, so this needs a written case), and an ALTERNATIVES entry for the rejected
+average-distance and field-position versions.
+
+## The 2026–27 offseason: projected 2027 rosters and a transfer portal workbench
+
+As portal entries arrive, build 2027 rosters from returning players (projected forward), signees (from recruiting rank) and a
+pool of transfers, then let a reader open any player in the pool and see his projection, what he might cost, and what adding him
+would do to a team's projected rating.
+
+**Why it is interesting:** most of the engine exists. Script 16 already projects a season from returners (`engine_d`), recruits
+(`recruiting`) and carry-forward, and the v4.35 scorecard shows it beats carry-forward at every position. The v4.35 portal study
+measured the one adjustment a transfer projection needs first: a G5-to-power move costs 4.38 points in year one.
+
+**What must be true first:** a transfer term in the projection that passes its placebo; a daily portal refresh during the window;
+a roster-assembly backtest on 2026 as known in February 2026; and an impact number that beats "zero impact" on the 2021–2025 portal
+classes. Cost needs an NIL decision (no open source exists). The workbench is page code, so its design is agreed first. Full plan:
+`docs/PLAN_2027_OFFSEASON.md` at the portfolio root.
+
+**Raised by:** the owner (2026-12-22).

@@ -329,6 +329,31 @@ numbers". It is now cheap: every row already knows its tier.
 Ordered so that each phase's gate is a measurement, and so that nothing downstream is built
 on a number that has not passed one.
 
+> **Owner's decisions, 2026-12-22.** Approved now, "especially with testing": (a) the 2026 preseason scorecard
+> (`docs/PLAN_2026-12_NEXT_FEATURES.md` item 2; built in the v4.35 session as script 23) and (b) the game win-probability
+> and playoff-odds model (Phase 3 item 10 below; script 25). **Held:** Phase 2 item 9 (QB and WR projection features) waits
+> until the v4.35 features are complete, and then joins the plan. Paused: the kicker and punter rework (`docs/IDEAS.md`).
+>
+> **What's next, as of 2026-12-22 (after v4.35 and v4.36):**
+> 1. **Postseason signal for the game model.** The model has no bowl skill (Brier 0.248, coin 0.249, market 0.220). On-disk
+>    proxies gain about 0.002 each (portal entries before the bowl, coaching change). Real opt-out and availability data, which
+>    the owner wants harvested "wherever we can" (NIL, opt-outs, injuries), is being surveyed in the v4.35 session. When it
+>    lands, re-score in `scripts/research/post_features.py`. Bracket odds stay blocked until postseason Brier clearly beats 0.249.
+>    **Update, same day:** script 26's availability file (v4.35 session) closes most of the gap as an upper bound: absences
+>    plus a late coaching change take 2021+ bowls from 0.241 to 0.221, level with the market's 0.223. The interval on the gain
+>    (-0.001 to 0.022) includes zero, and absence is read from the bowl's own box score. The next step is a PREGAME source: an
+>    opt-out list dated before kickoff, or portal and draft declarations with dates, re-scored the same way
+>    (`scripts/research/post_availability.py`).
+> 2. **Scorecard final pass after the title game (about 2027-01-19)** on finished-season ratings. It settles whether the
+>    projections' -4 bias is the projections or the in-season target (2026-to-date returners +4.6 to +5.3, against +2.6 to +3.2 in
+>    finished seasons).
+> 3. **Game model calibration.** It misses its ±5 gate by 1.0 point in the 10-20% bin. Try a postseason/early-week recalibration
+>    fitted out of sample. Do not loosen the gate.
+> 4. **QB and WR projection features (Phase 2 item 9).** Held by the owner until the v4.35 features are complete, then sized
+>    against the scorecard's per-position misses.
+> 5. **Page work, owner's design call first.** Game-screen line "Model x% · Market y%"; regular-season game probabilities.
+> 6. **Paused:** distance-based kicker and situational punter ratings (`docs/IDEAS.md`).
+
 ### Phase 0 — make the foundation legible (days, no accuracy claims) — ✅ **shipped v4.5**
 
 1. ~~**Ship reliability.**~~ Done, and extended: it now measures the composite *and* the
