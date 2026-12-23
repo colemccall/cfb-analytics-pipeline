@@ -28,6 +28,11 @@ import numpy as np
 LAM_TEAM = 3.0        # ridge on a team's deviation from its conference, in games of prior
 LAM_CONF = 0.5        # ridge on a conference level (weak: leagues really differ)
 POST_WEIGHT = 1.0     # weight of a postseason game relative to a regular-season game
+# A season in progress counts its bowls and playoff games in the player and team ratings, not only in the earned order
+# (owner, 2026-12-22: "add all bowl games ... into player ratings and team ratings now, and continue every week"). Read by
+# scripts 06 and 10 under --in-progress. False restores the v4.33.1 rule (live runs read the regular season only, the
+# postseason counts in the earned order alone). The weekly replay (17b) never sees the postseason either way.
+LIVE_COUNTS_POSTSEASON = True
 CROSS_WEIGHT = 1.5    # weight of a game between two different conferences
 FCS = -1              # the pooled team that stands for every non-FBS opponent
 

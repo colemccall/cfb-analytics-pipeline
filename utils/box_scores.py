@@ -91,9 +91,12 @@ def season_rows(games: list) -> list:
     return [{"team": team, "statName": k, "statValue": v} for team, d in total.items() for k, v in d.items()]
 
 
-def fetch_season_rows(api_key: str, season: int, through_week: int, get_list) -> list:
-    """season_rows() over the regular-season weeks 1..through_week, reading each week through `get_list` (api_client._get_list)."""
+def fetch_season_rows(api_key: str, season: int, through_week: int, get_list, postseason_weeks=()) -> list:
+    """season_rows() over the regular-season weeks 1..through_week, plus the given postseason weeks, reading each week through
+    `get_list` (api_client._get_list). A live run that counts the postseason passes the postseason weeks with a scored game."""
     games = []
     for wk in range(1, through_week + 1):
         games.extend(get_list(api_key, "/games/teams", {"year": season, "week": wk, "seasonType": "regular"}))
+    for wk in postseason_weeks:
+        games.extend(get_list(api_key, "/games/teams", {"year": season, "week": wk, "seasonType": "postseason"}))
     return season_rows(games)

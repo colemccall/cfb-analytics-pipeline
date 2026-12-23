@@ -15,10 +15,15 @@ a season only the newest week and the season totals have changed, so this script
     /records                year                   conferences and records (scripts 06, 10, 17b)
     /ratings/sp             year                   SP+, a reference column only
 
-Postseason games go into games.json with season_type "postseason"; they feed the earned order only (earned_rating counts
-them x1.5, earned_pre and power leave them out). Their player and team box scores are NOT fetched: player ratings of a season in
-progress run on the regular-season totals, and only the full harvest (script 01) adds postseason totals, which is what marks a
-season finished for script 17b.
+Postseason games go into games.json with season_type "postseason". Since 2026-12-22 (owner: bowls count in player and team ratings
+now, every week) their box scores are fetched too, for every postseason week the API has listed:
+
+    /games/players          year, week, postseason   bowl and playoff player box scores -> per-game stat rows (script 06's EDGE)
+    /games/teams            year, week, postseason   bowl and playoff team box scores   -> script 10's live stats half
+
+earned_rating counts the games x1.5; earned_pre and power leave them out; the weekly replay (17b) drops them. Postseason season
+TOTALS (/stats/player/season postseason) are still not fetched: script 01's full harvest adds them, and that is what marks a season
+finished for script 17b.
 
 Rosters and /teams are NOT fetched. Rosters come from the cache (the last full harvest); a week whose box scores name
 players the roster does not know shows up in the validation as unlinked entries, which is the signal to re-harvest
@@ -82,6 +87,16 @@ def planned_calls(season: int, weeks: list[int]) -> list[tuple[str, str, dict]]:
     return calls
 
 
+def postseason_box_calls(season: int, post_games: list) -> list[tuple[str, str, dict]]:
+    """(name, path, params) for the postseason box scores: one player and one team call per postseason week that has a game."""
+    weeks = sorted({int(g["week"]) for g in post_games if g.get("week") is not None})
+    calls = []
+    for w in weeks:
+        calls.append((f"games_players_post_w{w}", "/games/players", {"year": season, "week": w, "seasonType": "postseason"}))
+        calls.append((f"games_teams_post_w{w}", "/games/teams", {"year": season, "week": w, "seasonType": "postseason"}))
+    return calls
+
+
 def stage(season: int, weeks: list[int]) -> None:
     """Fetch every planned call fresh and write it to the staging folder with a manifest. Touches nothing else."""
     api_key = load_api_key()
@@ -89,8 +104,11 @@ def stage(season: int, weeks: list[int]) -> None:
     out.mkdir(parents=True, exist_ok=True)
     manifest = {"season": season, "weeks": weeks, "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "calls": []}
-    for name, path, params in planned_calls(season, weeks):
-        data = fetch_fresh(api_key, path, params)
+    calls = planned_calls(season, weeks)
+    post_games = fetch_fresh(api_key, "/games", {"year": season, "seasonType": "postseason"})
+    calls += postseason_box_calls(season, post_games)
+    for name, path, params in calls:
+        data = post_games if name == "games_postseason" else fetch_fresh(api_key, path, params)
         (out / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
         manifest["calls"].append({"name": name, "path": path, "params": params,
                                   "records": len(data) if isinstance(data, list) else None})
@@ -135,9 +153,18 @@ def merge(season: int, weeks: list[int], through: str | None = None) -> None:
     if manifest["season"] != season or sorted(manifest["weeks"]) != sorted(weeks):
         sys.exit(f"staging holds season {manifest['season']} weeks {manifest['weeks']}, not {season} {weeks}")
 
+    # With --through, the postseason games played after the date leave the box-score payloads before anything is installed, so
+    # the cache that scripts 06 and 10 read holds exactly the games games.json scores.
+    late = set()
+    if through:
+        late = {g["id"] for g in staged.get("games_postseason", [])
+                if g.get("startDate") and local_date(g["startDate"]) > through}
+        for c in manifest["calls"]:
+            if c["name"].startswith(("games_players_post_", "games_teams_post_")):
+                staged[c["name"]] = [g for g in staged[c["name"]] if g.get("id") not in late]
     for c in manifest["calls"]:
         cache_write(c["path"], c["params"], staged[c["name"]])
-    print(f"cache: {len(manifest['calls'])} keys replaced")
+    print(f"cache: {len(manifest['calls'])} keys replaced" + (f" ({len(late)} postseason games after {through} cut from the box scores)" if through else ""))
 
     teams = json.loads((RAW_DIR / "teams.json").read_text(encoding="utf-8"))
     team_id_map = {t["school"].lower(): t["id"] for t in teams if t.get("school")}
@@ -155,6 +182,10 @@ def merge(season: int, weeks: list[int], through: str | None = None) -> None:
     for w in weeks:
         print(f"per-game player stats, week {w} ...")
         h01.save_game_stats(staged[f"games_players_w{w}"], player_id_map, team_id_map, game_id_map, season)
+    for c in manifest["calls"]:
+        if c["name"].startswith("games_players_post_"):
+            print(f"per-game player stats, postseason week {c['params']['week']} ({len(staged[c['name']])} games) ...")
+            h01.save_game_stats(staged[c["name"]], player_id_map, team_id_map, game_id_map, season)
 
     print("season totals (rosters from the cache) ...")
     rosters = {}

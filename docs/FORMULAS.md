@@ -761,3 +761,34 @@ power teams   = SEC, Big Ten, Big 12, ACC, Notre Dame; Pac-12/Pac-10 through 202
 rank shown    = from week 8 of a season being played (CONFIG.RANKINGS_FIRST_WEEK)
 ```
 After a change to these constants run `scripts/refresh_earned.py`, then 12 (all seasons), 21 and 22.
+
+## v4.33.1 - a live run reads the regular season only, apart from the earned order (mirrors METHODS `live-season`)
+
+```
+--in-progress (script 06)  build_opponent_map: regular-season games only (a finished season keeps its postseason)
+--in-progress (script 10)  _season_solve_inputs: regular-season games only -> schedule adjustment and results reading
+                           stats half: /stats/season, or once a postseason game is scored, the box scores summed
+                           through the last scored regular week (regular_weeks_if_postseason_scored)
+earned_rating              still counts the postseason (v4.33); earned_pre and power never did
+```
+Limit: the line unit reads /stats/season/advanced, which has no regular-only or weekly form, so in bowl season it counts
+the bowls of the teams that have played one (24 by 2026-12-20). Effect not measured.
+
+## v4.34 - a live run counts its bowls and playoff games in player and team ratings (mirrors METHODS `live-season`)
+
+Owner, 2026-12-22: bowl games count in the player and team ratings now, and every week after. One switch,
+`utils/opponent_strength.LIVE_COUNTS_POSTSEASON = True`, read under `--in-progress`:
+
+```
+01b --stage/--merge        also /games/players and /games/teams, postseason, per postseason week with a game;
+                           --through cuts later games from those payloads before the cache and stats.json see them
+script 06 (EDGE)           bowl box scores are game_aggregate rows like any other: sum(composite x opp_mult) / sqrt(games)
+                           build_opponent_map: regular + postseason (the v4.33.1 regular-only filter applies only when off)
+script 10                  _season_solve_inputs: regular + postseason -> schedule adjustment and results reading
+                           stats half once a bowl is scored: box scores summed through the last regular week
+                           PLUS the scored postseason weeks (scored_postseason_weeks)
+power                      regular season only (unchanged); earned_rating counts the postseason x1.5, earned_pre does not
+weekly replay (17b)        unchanged: every postseason score and game row is dropped, so its weeks stay regular-season
+```
+Limit: the line unit reads /stats/season/advanced as fetched, which on 2026-12-22 may already hold the three bowls played after the
+12/20 cutoff (as /stats/season did). With the switch off, the v4.33.1 rule above applies again.

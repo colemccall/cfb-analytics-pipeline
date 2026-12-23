@@ -433,3 +433,21 @@ reading moves.
 | The gap at ridge 100 | Replaced before shipping | 19th for Boise State once title games weigh 1.5 |
 | Big games at 2 or 3 | Rejected | The champion is first in 12 of 12 at any weight from 1; postseason picks fall to 55.88% and 54.55% |
 | Seed the playoff picture on the final order | Rejected | The field would be picked with its own bracket's results |
+
+## v4.33.1 - bowls in a live run (mirrors CHANGES `v4.33.1-live-regular-season`)
+
+| Option | Status | Why |
+|---|---|---|
+| Live run reads regular-season games everywhere but the earned order | shipped | Replay vs live, week 15: stats 2.92 -> 0.05, results 1.66 -> 0.05, players 1.2 -> 0.0. Earned and power unchanged (0.00). |
+| Keep bowls in live opponent strength (v4.33 as shipped) | rejected | Breaks 01b's rule (earned order only) and the replay identity; moved 8,068 player ratings on no player's own games. |
+| Drop the line unit from a live run in bowl season | rejected | Roster half would jump up to 6.7 (Old Dominion) at the first bowl, a larger error than the leak. |
+| Request /stats/season with seasonType=regular | rejected | Changes the cache key every finished season reads; those need full totals. |
+
+## v4.34 - bowls in player and team ratings during the postseason (mirrors CHANGES `v4.34-bowls-in-ratings`)
+
+| Option | Status | Why |
+|---|---|---|
+| Live run counts bowl box scores and scores everywhere (switch on) | shipped | Owner's decision, 2026-12-22. Bowl-team players with a bowl game moved 0.67 on average; teams -1.32 to +1.34; teams with no bowl 0.17 (opponent strengths). |
+| Live run reads regular season only (v4.33.1, switch off) | superseded | Built and measured the same day (replay identity 0.05); never pushed. Kept behind the switch. |
+| Wait for the title game and rate 2026 once as a finished season | rejected by the owner | Ratings would ignore the bowls for three weeks. |
+| Add postseason season totals (/stats/player/season postseason) | not done | Script 06 reads game rows; postseason totals would also mark 2026 finished for 17b. |

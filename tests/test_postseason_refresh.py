@@ -1,6 +1,6 @@
 """v4.33: the in-season refresh fetches the postseason, and a scored bowl no longer marks a season finished.
 
-01b's postseason games reach games.json for the earned order; their player and team box scores do not. Script 17b used to call a
+01b's postseason games reach games.json; since v4.34 their player and team box scores are fetched too. Script 17b used to call a
 season finished as soon as a postseason game was scored, and then dropped the latest week's season totals (which for a season still
 being refreshed by 01b are regular-season only). Finished now means: the full harvest has written postseason totals.
 """
@@ -23,10 +23,15 @@ _s17b = _load("17b_weekly_progression.py", "weekly17b_v433")
 
 
 class TestPlannedCalls:
-    def test_the_postseason_games_are_fetched_and_their_box_scores_are_not(self):
+    def test_the_postseason_games_are_fetched(self):
         calls = {(path, tuple(sorted(p.items()))) for _, path, p in _r01b.planned_calls(2026, [15])}
         assert ("/games", (("seasonType", "postseason"), ("year", 2026))) in calls
-        assert not any(path in ("/games/players", "/games/teams") and dict(p).get("seasonType") == "postseason" for path, p in calls)
+
+    def test_box_scores_are_fetched_for_each_postseason_week_with_a_game(self):
+        calls = _r01b.postseason_box_calls(2026, [{"week": 1}, {"week": 1}, {"week": 2}, {"week": None}])
+        assert [(n, p["week"], p["seasonType"]) for n, _, p in calls] == [
+            ("games_players_post_w1", 1, "postseason"), ("games_teams_post_w1", 1, "postseason"),
+            ("games_players_post_w2", 2, "postseason"), ("games_teams_post_w2", 2, "postseason")]
 
 
 class TestDateCut:

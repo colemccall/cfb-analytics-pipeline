@@ -47,6 +47,7 @@ from utils.api_client import load_api_key, fetch_sp_ratings_breakdown, fetch_tea
 from utils.seasons import ALL_SEASONS, REGULAR_SEASON_GAMES
 from utils.box_scores import fetch_season_rows
 from utils.line_unit import line_unit_rating
+from utils.opponent_strength import LIVE_COUNTS_POSTSEASON
 from utils.results_rating import EARNED_FIELDS, power_components, season_earned
 
 MODEL_VERSION = "v2.0-team"
@@ -635,12 +636,45 @@ _IN_PROGRESS = False          # set by --in-progress: the live run, whose season
 
 
 def team_season_rows(season: int, api_key: str) -> list:
-    """/stats/season's rows, or the same rows summed from the box scores through _THROUGH_WEEK."""
-    if _THROUGH_WEEK is None:
+    """/stats/season's rows, or the same rows summed from the box scores through _THROUGH_WEEK.
+
+    A live run (--in-progress) once a postseason game is scored sums the box scores through the last regular week instead:
+    /stats/season has no regular-only form under the key the cache uses, and from the first bowl it counts that bowl. Until
+    2026-12-22 it did, and the live stats half moved by up to 2.08 for bowl teams and 2.92 for teams without one.
+    With LIVE_COUNTS_POSTSEASON (2026-12-22) that sum adds the postseason box scores of the scored postseason weeks, so the stats
+    half counts bowls exactly as far as games.json does (01b --through cuts both), not as far as /stats/season was on fetch day.
+    """
+    through, post_weeks = _THROUGH_WEEK, ()
+    if through is None and _IN_PROGRESS:
+        through = regular_weeks_if_postseason_scored(season)
+        if through is not None and LIVE_COUNTS_POSTSEASON:
+            post_weeks = scored_postseason_weeks(season)
+    if through is None:
         return fetch_team_stats(api_key, season)
     # The box scores include every FCS opponent; /stats/season lists the season's FBS teams only, so the rebuilt table is cut to them.
     fbs = {str(t.get("school") or "").lower() for t in fetch_teams(api_key, season)}
-    return [r for r in fetch_season_rows(api_key, season, _THROUGH_WEEK, _get_list) if str(r["team"]).lower() in fbs]
+    return [r for r in fetch_season_rows(api_key, season, through, _get_list, post_weeks) if str(r["team"]).lower() in fbs]
+
+
+def scored_postseason_weeks(season: int) -> list:
+    """The postseason weeks (the API numbers them 1, 2, ... again) that hold a scored game of the season."""
+    g = read_raw("games")
+    if g.empty:
+        return []
+    g = g[(g["season"] == season) & (g["season_type"] == "postseason") & g["home_score"].notna() & g["away_score"].notna()]
+    return sorted({int(w) for w in g["week"].dropna()})
+
+
+def regular_weeks_if_postseason_scored(season: int):
+    """The last regular-season week with a scored game, when the season has a scored postseason game; otherwise None."""
+    g = read_raw("games")
+    if g.empty:
+        return None
+    g = g[(g["season"] == season) & g["home_score"].notna() & g["away_score"].notna()]
+    if not (g["season_type"] == "postseason").any():
+        return None
+    reg = g[g["season_type"] == "regular"]
+    return int(reg["week"].max()) if len(reg) else None
 
 
 def build_team_stat_table(season: int, api_key: str) -> dict:
@@ -980,6 +1014,8 @@ def _season_solve_inputs(season: int, teams):
     if g.empty:
         return None
     g = g[(g["season"] == season) & g["home_score"].notna() & g["away_score"].notna()]
+    if _IN_PROGRESS and not LIVE_COUNTS_POSTSEASON:
+        g = g[g["season_type"] == "regular"]       # v4.33.1 rule: a season in progress counts its postseason in the earned order only
     if g.empty:
         return None
     return ostr, g.to_dict("records"), conf
@@ -988,9 +1024,9 @@ def _season_solve_inputs(season: int, teams):
 def build_schedule_map(season: int, teams) -> dict:
     """{team_id: (defenses faced, offenses faced)} in points per game, centred, for the stats half's schedule adjustment.
 
-    Strengths are solved from every scored game of the season on file (the regular season, the postseason
-    once it exists, only the games played for a season in progress), by the same solver that adjusts the
-    player ratings.
+    Strengths are solved from every scored game of the season on file (the regular season, and the postseason
+    of a finished season, and of a live run while LIVE_COUNTS_POSTSEASON is on), by the same solver that
+    adjusts the player ratings.
     """
     inputs = _season_solve_inputs(season, teams)
     if inputs is None:

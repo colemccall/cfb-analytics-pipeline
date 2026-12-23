@@ -266,6 +266,10 @@ def build_opponent_map(season: int) -> dict:
     if _THROUGH_WEEK is not None:
         games = games[(games["season_type"] != "regular") | (games["week"].fillna(99) <= _THROUGH_WEEK)]
         games = games[games["season_type"] == "regular"]
+    elif _IN_PROGRESS and not ostr.LIVE_COUNTS_POSTSEASON:
+        # The v4.33.1 rule: a season in progress counts its postseason in the earned order only. Since 2026-12-22 (owner) a live
+        # run counts its bowls here too, as its bowl box scores count in the players' EDGE.
+        games = games[games["season_type"] == "regular"]
     recs = read_raw("team_records")
     recs = recs[(recs["season"] == season)].dropna(subset=["team_id", "conference"])
     conf = {int(r.team_id): r.conference for r in recs.itertuples()}
@@ -973,6 +977,7 @@ def def_context_modifier(pg: str, game_db_id: int, player_team_db_id: int,
 
 # Set from --through-week in main(); None means "every game on file".
 _THROUGH_WEEK = None
+_IN_PROGRESS = False          # set by --in-progress: the live run; its opponent solve reads regular-season games only
 
 # Every counted player-game's adjusted score, kept for the weekly progression (v4.22): save_game_scores() writes it beside
 # player_edge.json for a season in progress, and scripts/17b_weekly_progression.py turns one game's score into a single-game
@@ -1673,8 +1678,9 @@ def main():
     parser.add_argument("--through-week", type=int, default=None,
                         help="back-test: use only regular-season games up to this week")
     args = parser.parse_args()
-    global _THROUGH_WEEK
+    global _THROUGH_WEEK, _IN_PROGRESS
     _THROUGH_WEEK = args.through_week
+    _IN_PROGRESS = args.in_progress
 
     api_key = load_api_key()
     seasons = ALL_SEASONS if args.all_seasons else [args.season]
