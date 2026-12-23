@@ -227,3 +227,71 @@ is the one position where we currently have no external check whatsoever.
 It also feeds the projection: cohort curves are built only from players who *stayed*, which is
 why the top of the rating scale is optimistic. With draft data, departure can be modelled
 instead of silently dropped (`ALTERNATIVES.md` D5).
+
+---
+
+## 6. How the 2026 preseason projections did (v4.35, `scripts/23_projection_scorecard.py`)
+
+Mirrors the `preseason-scorecard` entry in `js/findings.js`.
+
+### Question
+Were the 2026 preseason projections better than carrying 2025 forward?
+
+### Inputs and formula
+The published `players_2026.json`: every player with `provenance == "projected"`, a `live_rating` and `live_status == "rated"`.
+Error is mean |projection − rating to date|. Carry-forward is mean |2025 rating − rating to date| on the players who have a 2025
+rating, and the projection is scored on those same players beside it. Bias is mean (projection − rating to date). Coverage is the
+share of players whose rating to date falls inside `projection_low`–`projection_high`. The placebo shuffles projections among
+players of the same position group and projection source, 200 draws (seed 20261222).
+
+### Result, measured 2026-12-22 (results through week 15, 12 bowls)
+6,675 players scored. Projection error 8.82, bias −4.02. On 4,867 with a 2025 rating: 8.93 against 11.09 for carry-forward. The
+projection beats carry-forward in all 12 position groups. Placebo 10.85 (5th–95th percentile 10.75–10.94). The 80% range covers
+74.6%: 87.1% for returning players with a model projection, 71.8% for newcomers projected from recruiting, 43.6% for players carried
+forward with no model. Kickers and punters cover 46% and 44%.
+
+### What it can support
+That the projection is better than the dumb baseline at every position, and that it carries information about the individual
+player (the shuffle is worse by about 2 points).
+
+### Known confounds
+The rating to date is a part-season rating on the in-season curve, with some bowls in it. It is not the final 2026 rating. Only
+players who were rated are scored, so the sample leans toward players who played. A negative bias can be the projection running low
+or the in-season rating running high. The evidence points at the target: returning players rated on production both years
+gained +2.64 / +2.71 / +3.16 in the finished 2023 / 2024 / 2025 seasons against +5.32 in 2026 to date (3,576 players), and the bias
+grows with games played (−1.30 for 1–5, −5.71 for 6–9, −6.16 for 10+). Flagged by the bowl-season session on 2026-12-22, which
+reproduced every headline number independently; re-measured here. The rerun on finished 2026 ratings settles it.
+
+---
+
+## 7. What a portal move does to a rating (v4.35, `scripts/24_portal_level_change.py`)
+
+Mirrors the `transfer-roi` entry in `js/findings.js` (status `upcoming` until v4.35).
+
+### Question
+What happens to a player's rating when he moves up a level, in year one and year two? Which programs pick transfers well?
+
+### Inputs and formula
+Earned edge ratings for 2008–2025 (projections excluded), joined to `player_seasons` for team and position group, plus
+`transfers` (2021–2025). A move counts when the player has a rating the season before (at the origin) and the season of the move
+(at the destination). Level comes from `utils/results_rating.power_teams` on the per-season conference in `team_history.json`.
+Stayers are players rated in consecutive seasons at the same school, with no transfer. Expected change = the stayers' mean change in
+the same (season, origin level, position group, 5-point prior band), from cells of at least 5. Residual = change − expected.
+Placebo: the destination level is shuffled among transfers with the same origin level and year, 200 draws, and the gap between
+G5→P4 and G5→G5 is recomputed. Programs: each residual minus its move type's mean, shrunk toward the population
+(`utils/shrinkage.shrink_mean`), with an 80% range, for programs with at least 12 moves.
+
+### Result, measured 2026-12-22
+3,354 transfers scored. G5→P4: 579 players, change −5.42, residual −4.38, year-two residual +1.41 (124), 95 with no rating after.
+G5→G5: 577, residual +0.09. P4→P4: 1,380, +0.46. P4→G5: 818, +1.49. The gap between G5→P4 and G5→G5 is −4.47; the placebo gives
+0.04 (5th–95th percentile −1.15 to 1.35). Programs: 6 of 117 have 80% ranges above zero and 6 below. About 12 on each side would
+be expected from chance alone.
+
+### What it can support
+That a move up costs about four and a half rating points in year one, against matched stayers, and that about one and a half comes
+back in year two among players who stay.
+
+### Known confounds
+Survivorship: a transfer with no rating after the move is not scored (counts published). The ratings are already adjusted for
+opponents, so the drop is either an adjustment that does not carry fully across levels or a smaller role on a deeper roster, and
+this does not separate them. Program differences are not distinguishable from noise at these sample sizes.

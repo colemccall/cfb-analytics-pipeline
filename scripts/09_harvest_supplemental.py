@@ -25,6 +25,7 @@ What each dataset is FOR, so this does not become a junk drawer:
   betting_lines          the market baseline any predictive model has to beat
   pregame_wp             a ready-made win-probability benchmark
   cfp_participants       structured playoff ground truth for a backtest
+  rankings               AP, Coaches and CFP committee polls by week — playoff selection
   player_success         per-player play COUNTS — honest denominators, offence only
   player_wepa            opponent-adjusted EPA — a benchmark, never an input
   team_talent            composite talent per team-season
@@ -320,6 +321,23 @@ def norm_cfp(rows: list, season: int) -> list[dict]:
     return out
 
 
+def norm_rankings(rows: list, season: int) -> list[dict]:
+    """One row per (poll, season type, week, ranked school), with the team id resolved from the school name. The
+    CFP committee poll is "Playoff Committee Rankings" in the source."""
+    out = []
+    for wk in rows:
+        if not isinstance(wk, dict):
+            continue
+        for poll in wk.get("polls") or []:
+            for r in poll.get("ranks") or []:
+                out.append({"season": int(wk.get("season") or season), "season_type": wk.get("seasonType"),
+                            "week": wk.get("week"), "poll": poll.get("poll"), "rank": r.get("rank"),
+                            "school": r.get("school"), "team_id": resolve_team(r.get("school")),
+                            "conference": r.get("conference"), "first_place_votes": r.get("firstPlaceVotes"),
+                            "points": r.get("points")})
+    return out
+
+
 def norm_player_success(rows: list, season: int) -> list[dict]:
     """Per-player play counts. `id` here is the CFBD athlete id, as a string."""
     out = []
@@ -428,6 +446,11 @@ DATASETS: dict[str, dict] = {
         "endpoint": "/playoffs/cfp/participants", "first": 2024,
         "fetch": api.fetch_cfp_participants, "norm": norm_cfp,
         "why": "structured playoff ground truth (12-team era only)",
+    },
+    "rankings": {
+        "endpoint": "/rankings", "first": 2008, "fetch": api.fetch_rankings,
+        "norm": norm_rankings,
+        "why": "AP, Coaches and CFP committee rankings by week — playoff selection, the committee's own order",
     },
     "player_success": {
         "endpoint": "/stats/player/success", "first": 2014,

@@ -425,6 +425,13 @@ def fetch_pregame_wp(api_key: str, year: int) -> list:
     return _get_list(api_key, "/metrics/wp/pregame", {"year": year})
 
 
+def fetch_rankings(api_key: str, year: int) -> list:
+    """Every poll for every week of a season, regular and postseason: AP, Coaches, FCS polls, and the CFP committee
+    rankings from 2014. One entry per (season type, week), each holding a list of polls with their ranked schools.
+    Harvested v4.35 for the playoff model: the committee's own ranking is what selects the field."""
+    return _get_list(api_key, "/rankings", {"year": year, "seasonType": "both"})
+
+
 def fetch_cfp_participants(api_key: str, year: int) -> list:
     """Playoff field with seed, committee rank, bid type and outcome.
 

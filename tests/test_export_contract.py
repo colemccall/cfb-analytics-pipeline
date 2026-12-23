@@ -864,3 +864,31 @@ class TestTeamHistoryRecord:
             if (r["wins"] is None) != (r["losses"] is None)
         ]
         assert not half, f"{len(half)} season rows hold one count and not the other: {half[:5]}"
+
+
+class TestResearchExports:
+    """v4.35: the two research files the Research pages read. Each states its baseline beside its result, so a page can never show
+    a number without the thing it is measured against."""
+
+    def test_projection_scorecard_carries_baseline_and_placebo(self):
+        if not (APP_DATA / "projection_scorecard.json").exists():
+            pytest.skip("run scripts/23_projection_scorecard.py")
+        d = _load("projection_scorecard.json")
+        o = d["overall"]
+        assert o["n"] > 1000 and o["n_prev"] > 0 and o["naive_mae"] is not None and o["coverage80"] is not None
+        assert d["placebo"]["draws"] >= 100 and d["placebo"]["mae_p05"] <= d["placebo"]["mae_mean"] <= d["placebo"]["mae_p95"]
+        for slice_ in ("by_group", "by_source", "by_games"):
+            assert d[slice_] and all("proj_mae" in r and "n" in r for r in d[slice_]), slice_
+        assert sum(r["n"] for r in d["by_group"]) == o["n"], "position groups do not add up to the whole"
+
+    def test_transfer_level_change_carries_baseline_placebo_and_survivorship(self):
+        if not (APP_DATA / "transfer_level_change.json").exists():
+            pytest.skip("run scripts/24_portal_level_change.py")
+        d = _load("transfer_level_change.json")
+        moves = {m["move"]: m for m in d["by_move"]}
+        assert set(moves) == {"G5→P4", "P4→P4", "P4→G5", "G5→G5"}
+        assert all("no_after" in m and "residual" in m for m in moves.values()), "a move type lacks its survivorship count"
+        assert sum(m["n"] for m in moves.values()) == d["n"]
+        p = d["placebo"]
+        assert p["draws"] >= 100 and p["gap_p05"] <= p["gap_mean"] <= p["gap_p95"]
+        assert all(r["n"] >= d["min_program_moves"] and r["low"] <= r["shrunk"] <= r["high"] for r in d["programs"])
