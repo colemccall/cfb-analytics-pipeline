@@ -463,3 +463,12 @@ reading moves.
 | Postseason features from data on disk: portal entrants (70+) before the bowl, coaching change, players drafted rounds 1-3 next spring | Rejected for now | Leave-one-season-out, 214 bowls 2021-2025: recalibrated model 0.2401; + portal 0.2379; + coach 0.2381; + draft proxy 0.2459; all three 0.2434; placebo 0.2516; market 0.2203. `scripts/research/post_features.py` |
 | Postseason availability (script 26: regulars absent from the bowl tagged drafted or portal-before) plus a late coaching change | Promising, upper bound, not shippable | 349 bowls 2016-2025 without 2022, leave-one-season-out: 0.2444 to 0.2341 (2021+: 0.2407 to 0.2211; market 0.2230). Gain 0.0103, 95% bootstrap -0.0009 to 0.0218. Absence comes from the bowl's own box score, so it is not available before kickoff. `scripts/research/post_availability.py` |
 | The same, also counting portal entries 1-60 days after the bowl (how 2025-26 sit-outs appear) | Promising, more hindsight | 0.2329 (2021+: 0.2197 against the market's 0.2230); gain 0.0116, 95% bootstrap 0.0003 to 0.0230 |
+
+### v4.37 - strength of conference
+
+| Option | Verdict | Measurement |
+|---|---|---|
+| Bowl record as the score of a conference | Rejected (shown as a column) | Stronger conference by the regular season won 50.6% of 393 bowls 2016-2025; conference gap Brier 0.2508 against a coin's 0.250 |
+| Mean team rating as the score | Rejected (shown beside) | Reads rosters and stats, not only games against outsiders; same order as strength in 2026 |
+| Win percentage against outsiders | Rejected | Ignores opponent and margin; records are shown split by opponent tier instead |
+| Mean of members' solved strength (shipped) | Shipped | Membership shuffled: spread 3.9 (max 6.7) against the real 11.0 points a game |

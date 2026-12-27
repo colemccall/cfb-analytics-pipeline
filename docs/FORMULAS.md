@@ -818,3 +818,21 @@ Fitted on 2014-2020, scored on 2021-2025 (3,972 FBS games): Brier 0.1863 against
 every benchmark, model 0.1854, market 0.1769, CFBD pregame WP 0.1768. Placebo refit on shuffled gaps 0.2400 (falls to the
 baseline). Calibration's worst bin misses ±5 by 1.0 point. Bowls and playoff (214 games): model 0.248, coin flip 0.249, market
 0.220, so no bracket odds are built on it. `scripts/25_game_probability.py`, `tests/test_game_probability.py`.
+
+## v4.37 - strength of conference
+
+Mirrors METHODS `conference-strength`.
+
+```
+strength(conference, through week w) = mean over its FBS members of (off + dfn) from utils/opponent_strength.solve
+                                       on the season's regular-season games through week w (today: every game, bowls included)
+80% range (today only) = 10th-90th percentile over 200 resamples of the games, each re-solved
+rating  = mean of the members' team ratings at the same point (weekly_teams / live file)
+vs P4   = record against SEC, Big Ten, Big 12, ACC teams and Notre Dame, outside the conference (utils/results_rating.power_teams)
+vs G6   = record against every other FBS team outside the conference
+bowls   = postseason record against another conference; a tie counts nowhere; a one-team league (Idaho, Big Sky) is left out
+```
+
+scripts/27_conference_strength.py -> cfb-analytics-app/data/conference_strength_{season}.json.
+Placebo (membership shuffled, re-solved, 20 draws): spread 3.9 (max 6.7) against the real 11.0 points a game.
+Backtest, 393 bowls between two conferences 2016-2025: the stronger conference won 50.6%; conference gap alone Brier 0.2508 (coin 0.250).

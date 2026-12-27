@@ -99,6 +99,18 @@ def test_live_seasons_match_exported_files():
     )
 
 
+def test_conference_seasons_match_exported_files():
+    """CONFERENCE_SEASONS must list exactly the seasons with a conference_strength_{season}.json (script 27).
+
+    The Conferences page asks for the file only for a listed season, and says so for any other.
+    """
+    on_disk = sorted(int(m.group(1)) for p in APP_DATA.glob("conference_strength_*.json")
+                     if (m := re.fullmatch(r"conference_strength_(\d{4})\.json", p.name)))
+    assert _js_int_list("CONFERENCE_SEASONS") == on_disk, (
+        f"config.js CONFERENCE_SEASONS {_js_int_list('CONFERENCE_SEASONS')} != exported files {on_disk}"
+    )
+
+
 def test_weekly_seasons_match_exported_files():
     """WEEKLY_SEASONS must list exactly the seasons with both weekly_teams_{season}.json and weekly_players_{season}.json.
 
