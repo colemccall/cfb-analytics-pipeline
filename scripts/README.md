@@ -17,7 +17,7 @@ The whole flow, from the API to the pages, is in [`../docs/DATA_FLOW.md`](../doc
 | `04_harvest_nil_valuations.py` | nil_valuations | No working source; the file is `[]`. |
 | `05_load_coaching_changes.py` | coaching_changes | Needs `data/coaching_changes_seed.csv` (gitignored; not in a fresh clone). |
 | `09_harvest_supplemental.py` | team_advanced_season, team_records, coaches, draft_picks, … | `--dataset NAME --seasons Y`. A season it re-harvests is REPLACED. |
-| `19_harvest_headshots.py`, `20_harvest_backdrops.py` | app images metadata | Player headshots (ESPN), menu backdrops (Wikimedia Commons). |
+| `19_harvest_headshots.py` | app images metadata | Player headshots (ESPN). Script 20 (menu backdrops) is retired to `archive/` (v4.39: no photo backdrops). |
 
 ## Rate — `data/raw/` into `data/computed/` (a full recompute runs them in this order)
 

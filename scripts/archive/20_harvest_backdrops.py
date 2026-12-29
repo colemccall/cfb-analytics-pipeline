@@ -1,4 +1,7 @@
-"""Find freely licensed photos for the menu's background slideshow, from Wikimedia Commons.
+"""RETIRED in v4.39 (2026-12-29): the menu has no photo backdrops. Owner: "the photo backgrounds make it a bit tough...
+maybe just logos or simple color lists". Kept for the record; nothing reads backdrops.json, which was deleted.
+
+Find freely licensed photos for the menu's background slideshow, from Wikimedia Commons.
 
 For each team: its stadium (the team's stadium name from our teams table), and for the home page a set of the
 sport's most famous stadiums. Only images with a free licence (public domain, CC0, CC BY, CC BY-SA) and a size

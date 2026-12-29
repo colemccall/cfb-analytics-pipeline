@@ -1,0 +1,108 @@
+"""The 2027 offseason export (script 28): linking portal names to one roster, the class rank, the snapshot rule, and the file."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
+
+_spec = importlib.util.spec_from_file_location("off28", ROOT / "scripts" / "28_offseason_2027.py")
+o28 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(o28)
+
+
+def p(pid, name, **kw):
+    return {"player_id": pid, "name": name, **kw}
+
+
+class TestNames:
+    def test_folds_accents_punctuation_and_suffixes(self):
+        assert o28.norm_name("José O'Neal Jr.") == "jose oneal"
+        assert o28.norm_name("A.J. Holloway III") == "a j holloway"
+
+    def test_a_one_word_name_keeps_its_only_word(self):
+        assert o28.norm_name("II") == "ii"
+
+
+class TestLinking:
+    ROSTER = [p(1, "Brad Vislisel"), p(2, "Marcus Hall"), p(3, "Nick Brown"), p(4, "Nick Brown")]
+
+    def test_exact_name(self):
+        row, how = o28.link_entry("Marcus Hall", self.ROSTER)
+        assert (row["player_id"], how) == (2, "exact")
+
+    def test_close_name_inside_the_roster(self):
+        row, how = o28.link_entry("Bradley Vislisel", self.ROSTER)
+        assert (row["player_id"], how) == (1, "close")
+
+    def test_two_players_with_the_name_are_not_guessed(self):
+        assert o28.link_entry("Nick Brown", self.ROSTER) == (None, "ambiguous")
+
+    def test_a_name_not_on_the_roster_stays_unlinked(self):
+        assert o28.link_entry("Somebody Else", self.ROSTER) == (None, "none")
+
+    def test_no_roster_no_link(self):
+        assert o28.link_entry("Marcus Hall", []) == (None, "none")
+
+
+class TestRating:
+    def test_only_an_earned_rating_counts(self):
+        assert o28.rating_2026({"live_status": "rated", "live_rating": 81.26}) == (81.3, "to_date")
+
+    def test_a_projection_is_never_shown_as_his_2026_number(self):
+        assert o28.rating_2026({"live_status": "no_games", "live_rating": None, "overall_rating": 77.0}) == (None, None)
+
+
+class TestClass:
+    def test_rank_is_the_average_of_the_best_fifteen_and_short_classes_are_unranked(self):
+        team_id_of = {"A": 1, "B": 2, "C": 3}
+        recs = [{"committedTo": "A", "rating": 0.90, "stars": 4, "ranking": i} for i in range(15)]
+        recs += [{"committedTo": "B", "rating": 0.95, "stars": 5, "ranking": 100 + i} for i in range(15)]
+        recs += [{"committedTo": "C", "rating": 0.99, "stars": 5, "ranking": 200 + i} for i in range(14)]
+        recs += [{"committedTo": None, "rating": 0.80, "stars": 3, "ranking": 300}]
+        k = o28.build_class(recs, team_id_of)
+        rank = {t["team_id"]: t["class_rank"] for t in k["teams"]}
+        assert rank == {2: 1, 1: 2, 3: None}
+        assert k["committed"] == 44 and k["committed_fbs"] == 44
+
+
+class TestSnapshot:
+    def test_a_frozen_day_is_never_rewritten(self, tmp_path):
+        assert o28.freeze_snapshot([{"a": 1}], "2026-12-29", tmp_path) is True
+        assert o28.freeze_snapshot([{"a": 2}], "2026-12-29", tmp_path) is False
+        assert json.loads((tmp_path / "2026-12-29.json").read_text()) == [{"a": 1}]
+
+
+class TestReturnRates:
+    def test_share_of_a_class_year_on_any_roster_next_season(self):
+        rs = {2023: {"1": [p(1, "a", class_year=5), p(2, "b", class_year=5)]}, 2024: {"9": [p(1, "a", class_year=5)]}}
+        assert o28.return_rates(rs)["5"] == {"players": 2, "returned": 0.5}
+
+
+@pytest.fixture(scope="module")
+def export():
+    path = APP_DATA / "offseason_2027.json"
+    if not path.exists():
+        pytest.skip("offseason_2027.json not exported")
+    text = path.read_text(encoding="utf-8")
+    assert "NaN" not in text
+    return json.loads(text)
+
+
+class TestExport:
+    def test_links_most_fbs_entries(self, export):
+        pt = export["portal"]
+        assert pt["from_fbs"] > 0 and pt["linked"] / pt["from_fbs"] >= 0.9
+
+    def test_a_rating_always_belongs_to_a_linked_player(self, export):
+        assert all(x["player_id"] is not None for x in export["pool"] if x["rating_2026"] is not None)
+
+    def test_every_fbs_team_has_a_row(self, export):
+        teams = json.loads((APP_DATA / "teams.json").read_text(encoding="utf-8"))
+        assert set(export["teams"]) == {str(t["id"]) for t in teams}
+
+    def test_team_counts_add_up_to_the_pool(self, export):
+        assert sum(t["out"] for t in export["teams"].values()) == export["portal"]["from_fbs"]

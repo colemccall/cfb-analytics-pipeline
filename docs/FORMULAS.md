@@ -836,3 +836,19 @@ bowls   = postseason record against another conference; a tie counts nowhere; a 
 scripts/27_conference_strength.py -> cfb-analytics-app/data/conference_strength_{season}.json.
 Placebo (membership shuffled, re-solved, 20 draws): spread 3.9 (max 6.7) against the real 11.0 points a game.
 Backtest, 393 bowls between two conferences 2016-2025: the stronger conference won 50.6%; conference gap alone Brier 0.2508 (coin 0.250).
+
+## v4.38 - the 2027 offseason file
+
+Mirrors METHODS `offseason-2027`.
+
+```
+origin      = the portal entry's origin school -> FBS team_id, else "fcs" (not matched)
+link        = origin team's 2026 roster only, folded names: one exact -> linked; else difflib cutoff 0.86, one candidate -> "close";
+              two or more rows with the name -> "ambiguous" (not linked); none -> "none"
+rating_2026 = live_rating if live_status == "rated" else null   (never a projection)
+class rank  = mean composite of the best 15 committed 2027 recruits; under 15 -> unranked
+return_rate(year y) = share of class-year-y players on one roster found on any FBS roster the next season, 2023-24 to 2025-26
+```
+
+scripts/28_offseason_2027.py -> cfb-analytics-app/data/offseason_2027.json; raw portal rows frozen daily to data/raw/portal_2027/{date}.json.
+2026-12-29: 2,814 entries, 1,873 from FBS schools, 1,818 linked (97.1%), 1,098 rated in 2026, 4 committed; 2,820 class commits to FBS schools, 87 classes ranked.

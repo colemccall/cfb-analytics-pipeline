@@ -1,0 +1,253 @@
+"""The 2027 offseason, as it stands: who has entered the transfer portal, where they came from, where the committed ones are
+going, and the 2027 high school class. The first piece of docs/PLAN_2027_OFFSEASON.md (item 2, the live pool) plus the class.
+
+What it does NOT do: project anyone's 2027 rating, assemble a 2027 roster, or say what a move is worth. Those are items 1, 3 and 4
+of the plan and each has its own backtest to pass first. Every rating in this file is a 2026 number, labelled as one.
+
+Sources (CFBD, through utils/api_client, which caches):
+    /player/portal?year=2027      every portal entry of the 2027 cycle: name, position, origin, destination (null until he
+                                  commits), entry date
+    /recruiting/players?year=2027 the 2027 high school class: stars, composite rating, the school he committed to
+
+Linking a portal entry to a player: only against the 2026 roster of the school he left (cfb-analytics-app/data/rosters_2026.json),
+by normalised name, exact first and then a close match (difflib, LINK_CUTOFF) inside that one roster. A player at an FCS school, or
+one whose name is not on his school's roster, stays in the pool unlinked: he is listed, he has no 2026 rating. Restricting the
+search to one roster is what keeps two players with the same name apart; the league-wide matcher in script 03 can link a name to
+a player at another school when the name has one candidate.
+
+Departures: only entries are counted. The roster's class year cannot say who is out of eligibility: 34-50% of fifth-year players
+and 62-66% of fourth-years were on a roster the next season (2023-24, 2024-25, 2025-26). Those return rates are published beside
+the count as context, never applied to a player.
+
+Class rank: the same rule as script 18, the average composite of a school's best CLASS_TOP_N commits, unranked under CLASS_TOP_N.
+Unlike script 18, the 2027 class is listed from the API directly rather than through our players table (a high school senior is
+not in it yet), so its coverage is every committed recruit CFBD lists, not the ~80% script 18 can match.
+
+Snapshots: each run freezes the raw API rows to data/raw/portal_2027/{date}.json and never rewrites a day already frozen, the same
+rule as the weekly snapshots, so the pool can be replayed as it stood on any day of the window.
+
+Output: cfb-analytics-app/data/offseason_2027.json
+
+    python scripts/28_offseason_2027.py
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import re
+import sys
+import unicodedata
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT))
+
+from dotenv import load_dotenv  # noqa: E402
+
+from utils.json_utils import write_json  # noqa: E402
+
+APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
+SNAP_DIR = ROOT / "data" / "raw" / "portal_2027"
+CYCLE = 2027
+ROSTER_SEASON = 2026
+LINK_CUTOFF = 0.86        # difflib ratio for a close-name link inside one roster
+CLASS_TOP_N = 15          # script 18's TOP_N: commits that count toward a class rank
+PROSPECTS = 400           # best recruits listed in the class board
+RETURN_SEASONS = [(2023, 2024), (2024, 2025), (2025, 2026)]
+SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
+
+
+def norm_name(name: str | None) -> str:
+    """A name for matching: accents folded, lower case, punctuation dropped, a trailing Jr./III removed."""
+    s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode()
+    words = re.sub(r"[^a-z0-9 ]", " ", s.lower().replace("'", "")).split()
+    while len(words) > 1 and words[-1] in SUFFIXES:
+        words.pop()
+    return " ".join(words)
+
+
+def link_entry(name: str, roster: list[dict]) -> tuple[dict | None, str]:
+    """The roster row a portal name belongs to, and how it was found ("exact", "close"), or (None, "none").
+
+    An exact name shared by two roster rows is not guessed ("ambiguous"); a close match must be the single best above
+    LINK_CUTOFF.
+    """
+    if not roster:
+        return None, "none"
+    target = norm_name(name)
+    exact = [p for p in roster if norm_name(p.get("name")) == target]
+    if len(exact) == 1:
+        return exact[0], "exact"
+    if len(exact) > 1:
+        return None, "ambiguous"
+    names = {norm_name(p.get("name")): p for p in roster}
+    close = difflib.get_close_matches(target, list(names), n=2, cutoff=LINK_CUTOFF)
+    if len(close) == 1 or (len(close) == 2 and difflib.SequenceMatcher(None, target, close[0]).ratio()
+                           > difflib.SequenceMatcher(None, target, close[1]).ratio()):
+        return names[close[0]], "close"
+    return None, "none"
+
+
+def return_rates(rosters_by_season: dict[int, dict]) -> dict:
+    """Share of each class year's players who were on any roster the next season, pooled over RETURN_SEASONS.
+
+    {class_year: {"players": n, "returned": share}}, class year as a string; null class years are their own key.
+    """
+    n, back = Counter(), Counter()
+    for a, b in RETURN_SEASONS:
+        if a not in rosters_by_season or b not in rosters_by_season:
+            continue
+        nxt = {p["player_id"] for ps in rosters_by_season[b].values() for p in ps}
+        for ps in rosters_by_season[a].values():
+            for p in ps:
+                cy = str(p.get("class_year")) if p.get("class_year") is not None else "unknown"
+                n[cy] += 1
+                back[cy] += p["player_id"] in nxt
+    return {k: {"players": n[k], "returned": round(back[k] / n[k], 3)} for k in sorted(n)}
+
+
+def rating_2026(p: dict) -> tuple[float | None, str | None]:
+    """A player's 2026 number and what it is: earned to date when he was rated in the live season, else none.
+
+    The preseason projection is never used here: a departing player's line should say what he did, not what was expected.
+    """
+    if p.get("live_status") == "rated" and p.get("live_rating") is not None:
+        return round(float(p["live_rating"]), 1), "to_date"
+    return None, None
+
+
+def build_class(recruits: list[dict], team_id_of: dict) -> dict:
+    """The 2027 class: the PROSPECTS best recruits and one summary row per FBS school, ranked as script 18 ranks."""
+    def stars(r):
+        return int(r["stars"]) if r.get("stars") is not None else None
+
+    board = sorted([r for r in recruits if r.get("ranking") is not None], key=lambda r: r["ranking"])[:PROSPECTS]
+    prospects = [{"name": r.get("name"), "position": r.get("position"), "stars": stars(r), "national_rank": r.get("ranking"),
+                  "composite": r.get("rating"), "state": r.get("stateProvince"), "school": r.get("school"),
+                  "team_id": team_id_of.get(r.get("committedTo") or ""), "team": r.get("committedTo")} for r in board]
+    by_team = defaultdict(list)
+    for r in recruits:
+        tid = team_id_of.get(r.get("committedTo") or "")
+        if tid is not None:
+            by_team[tid].append(r)
+    rows = []
+    for tid, g in by_team.items():
+        g = sorted(g, key=lambda r: -(r.get("rating") or 0))
+        best = [r["rating"] for r in g if r.get("rating") is not None][:CLASS_TOP_N]
+        rated = [r["rating"] for r in g if r.get("rating") is not None]
+        rows.append({
+            "team_id": tid, "commits": len(g),
+            "five_stars": sum(stars(r) == 5 for r in g), "four_stars": sum(stars(r) == 4 for r in g),
+            "avg_composite": round(sum(rated) / len(rated), 4) if rated else None,
+            "top_avg": round(sum(best) / len(best), 4) if len(best) >= CLASS_TOP_N else None,
+            "players": [{"name": r.get("name"), "position": r.get("position"), "stars": stars(r), "national_rank": r.get("ranking"),
+                         "composite": r.get("rating"), "state": r.get("stateProvince")} for r in g[:30]],
+        })
+    ranked = sorted([x for x in rows if x["top_avg"] is not None], key=lambda x: -x["top_avg"])
+    for i, x in enumerate(ranked):
+        x["class_rank"] = i + 1
+    for x in rows:
+        x.setdefault("class_rank", None)
+    rows.sort(key=lambda x: (x["class_rank"] is None, x["class_rank"] or 0, -x["commits"]))
+    committed = sum(1 for r in recruits if r.get("committedTo"))
+    return {"recruits": len(recruits), "committed": committed, "committed_fbs": sum(len(g) for g in by_team.values()),
+            "top_n": CLASS_TOP_N, "prospects": prospects, "teams": rows}
+
+
+def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[list[dict], dict]:
+    """Every portal entry, linked to its 2026 roster row where it can be, and the linking counts."""
+    pool, how = [], Counter()
+    for e in entries:
+        name = f"{e.get('firstName') or ''} {e.get('lastName') or ''}".strip()
+        from_id, to_id = team_id_of.get(e.get("origin") or ""), team_id_of.get(e.get("destination") or "")
+        row, kind = link_entry(name, rosters.get(str(from_id), [])) if from_id is not None else (None, "fcs")
+        how[kind] += 1
+        rating, basis = rating_2026(row) if row else (None, None)
+        pool.append({
+            "name": name, "position": e.get("position"), "from_team_id": from_id, "from_school": e.get("origin"),
+            "to_team_id": to_id, "to_school": e.get("destination"),
+            "portal_date": (e.get("transferDate") or "")[:10] or None, "eligibility": e.get("eligibility"),
+            "stars": e.get("stars"), "player_id": row["player_id"] if row else None,
+            "position_group": row.get("position_group") if row else None, "class_year": row.get("class_year") if row else None,
+            "rating_2026": rating, "rating_basis": basis, "games_2026": row.get("live_games") if row else None,
+        })
+    pool.sort(key=lambda p: (p["portal_date"] or "9999"), reverse=True)
+    return pool, dict(how)
+
+
+def build_teams(pool: list[dict], rosters: dict, klass: dict, team_ids: list[int]) -> dict:
+    """Per FBS school: its 2026 roster size, who has left for the portal, who has committed in, and its 2027 class line."""
+    cls = {c["team_id"]: c for c in klass["teams"]}
+    out = {}
+    for tid in team_ids:
+        roster = rosters.get(str(tid), [])
+        rated = [p for p in roster if rating_2026(p)[0] is not None]
+        left = [p for p in pool if p["from_team_id"] == tid]
+        came = [p for p in pool if p["to_team_id"] == tid]
+        lr = [p["rating_2026"] for p in left if p["rating_2026"] is not None]
+        c = cls.get(tid)
+        out[str(tid)] = {
+            "roster_2026": len(roster), "rated_2026": len(rated),
+            "out": len(left), "out_rated": len(lr), "out_rated_mean": round(sum(lr) / len(lr), 1) if lr else None,
+            "in": len(came),
+            "class_commits": c["commits"] if c else 0, "class_rank": c["class_rank"] if c else None,
+        }
+    return out
+
+
+def freeze_snapshot(rows: list[dict], day: str, snap_dir: Path = SNAP_DIR) -> bool:
+    """Writes the day's raw API rows once. True when written, False when the day was already frozen (never rewritten)."""
+    path = snap_dir / f"{day}.json"
+    if path.exists():
+        return False
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, separators=(",", ":")), encoding="utf-8")
+    return True
+
+
+def main():
+    """Fetches the 2027 portal and class, freezes today's portal rows, links them to 2026 rosters, writes offseason_2027.json."""
+    load_dotenv()
+    from utils.api_client import load_api_key, fetch_transfer_portal, fetch_recruiting
+    key = load_api_key()
+    entries = fetch_transfer_portal(key, CYCLE)
+    recruits = fetch_recruiting(key, CYCLE)
+    now = datetime.now(timezone.utc)
+    froze = freeze_snapshot(entries, now.strftime("%Y-%m-%d"))
+    print(f"  portal {CYCLE}: {len(entries):,} entries ({'frozen' if froze else 'day already frozen'}); class: {len(recruits):,} recruits")
+
+    teams = json.loads((APP_DATA / "teams.json").read_text(encoding="utf-8"))
+    team_id_of = {t["school"]: t["id"] for t in teams}
+    rosters_by_season = {y: json.loads((APP_DATA / f"rosters_{y}.json").read_text(encoding="utf-8"))
+                         for y in {s for pair in RETURN_SEASONS for s in pair} if (APP_DATA / f"rosters_{y}.json").exists()}
+    rosters = rosters_by_season[ROSTER_SEASON]
+
+    pool, how = build_pool(entries, rosters, team_id_of)
+    klass = build_class(recruits, team_id_of)
+    by_team = build_teams(pool, rosters, klass, [t["id"] for t in teams])
+    months = Counter((p["portal_date"] or "")[:7] or "undated" for p in pool)
+    fbs = [p for p in pool if p["from_team_id"] is not None]
+    out = {
+        "cycle": CYCLE, "roster_season": ROSTER_SEASON, "generated_at": now.isoformat(timespec="seconds"),
+        "source": "CFBD /player/portal and /recruiting/players",
+        "portal": {
+            "entries": len(pool), "from_fbs": len(fbs), "linked": sum(p["player_id"] is not None for p in fbs),
+            "rated_2026": sum(p["rating_2026"] is not None for p in fbs), "committed": sum(p["to_school"] is not None for p in pool),
+            "committed_to_fbs": sum(p["to_team_id"] is not None for p in pool), "link_kinds": how,
+            "by_month": dict(sorted(months.items())), "latest_entry": max((p["portal_date"] for p in pool if p["portal_date"]), default=None),
+        },
+        "return_rates": return_rates(rosters_by_season),
+        "pool": pool, "class": klass, "teams": by_team,
+    }
+    write_json(APP_DATA / f"offseason_{CYCLE}.json", out)
+    pt = out["portal"]
+    print(f"  from FBS {pt['from_fbs']:,}: linked {pt['linked']:,} ({pt['linked'] / max(pt['from_fbs'], 1):.1%}), "
+          f"rated in 2026 {pt['rated_2026']:,}; committed {pt['committed']:,}; links {how}")
+    print(f"  class: {klass['committed_fbs']:,} committed to FBS schools, {sum(1 for t in klass['teams'] if t['class_rank'])} ranked")
+
+
+if __name__ == "__main__":
+    main()

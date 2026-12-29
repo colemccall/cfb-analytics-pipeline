@@ -472,3 +472,11 @@ reading moves.
 | Mean team rating as the score | Rejected (shown beside) | Reads rosters and stats, not only games against outsiders; same order as strength in 2026 |
 | Win percentage against outsiders | Rejected | Ignores opponent and margin; records are shown split by opponent tier instead |
 | Mean of members' solved strength (shipped) | Shipped | Membership shuffled: spread 3.9 (max 6.7) against the real 11.0 points a game |
+
+## v4.38 - the 2027 offseason file (mirrors METHODS `offseason-2027`)
+
+| Option | Status | Measurement |
+|---|---|---|
+| Infer departures from class year (seniors and fifth-years leave) | Rejected | Rosters 2023-26: 42.8% of fifth-years and 63.9% of fourth-years were on an FBS roster the next season |
+| Link a portal name against every 2026 roster | Rejected | Common names repeat across rosters; a wrong link carries another player's rating |
+| Link against the origin school's 2026 roster only, exact then difflib 0.86, ambiguous not guessed (shipped) | Shipped | 1,818 of 1,873 FBS entrants linked (97.1%); 7 of 7 close links and 941 of 941 FCS origins correct by hand |
