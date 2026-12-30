@@ -271,8 +271,19 @@ After the chain, the scripts that read its exports (none writes a rating):
      the app's schedules and roster files, so run it after 12)
 ```
 
-Script 12 also writes `players_slim_{season}.json` beside each `players_{season}.json` (v4.46,
-`utils.store.write_app_players_slim`), so the list screens' cut cannot fall behind the full file.
+Small files written beside the whole ones they are cut from, by the same call, so a screen that needs a
+dozen fields does not fetch megabytes (each is re-derived in `tests/test_export_contract.py`, so a stale
+one fails the suite):
+
+| Small file | Cut from | Writer |
+|---|---|---|
+| `players_slim_{season}.json` (v4.46) | `players_{season}.json` | script 12, `utils.store.write_app_players_slim` |
+| `game_marks_{season}.json` (v4.47) | `power_games_{season}.json` | script 12, `utils.store.write_app_game_marks` |
+| `conferences.json` (v4.47) | `team_history.json` | script 12, `utils.store.write_app_conferences` |
+| `offseason_{cycle}_head.json` (v4.47) | `offseason_{cycle}.json` | script 28 |
+| `story_sources.json` (v4.47) | `trajectory.json`, `recruiting_roi.json`, `team_performance.json`, `players_{season}.json` | script 29 (run it after 13-15 and 12) |
+
+Any glob over `players_*.json` must be `players_[0-9]*.json`, or it also matches the slim files.
 
 Scripts 13–15 write straight into the frontend's `data/`. Run 12 first on a full refresh, and
 again at the end: 15, 16 and the projected team ratings all land after the first export.

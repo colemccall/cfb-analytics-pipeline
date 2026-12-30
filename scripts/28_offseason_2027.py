@@ -272,6 +272,10 @@ def main():
         "pool": pool, "class": klass, "teams": by_team,
     }
     write_json(APP_DATA / f"offseason_{CYCLE}.json", out)
+    # v4.47: the landing page shows two counts and the followed team's line; it read the whole 1.2 MB file for them.
+    head = {"cycle": CYCLE, "generated_at": out["generated_at"], "portal": out["portal"],
+            "class": {"committed_fbs": klass["committed_fbs"]}, "teams": by_team}
+    write_json(APP_DATA / f"offseason_{CYCLE}_head.json", head)
     pt = out["portal"]
     print(f"  from FBS {pt['from_fbs']:,}: linked {pt['linked']:,} ({pt['linked'] / max(pt['from_fbs'], 1):.1%}), "
           f"rated in 2026 {pt['rated_2026']:,}; committed {pt['committed']:,}; links {how}")

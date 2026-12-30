@@ -48,7 +48,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_players_slim, write_app_rosters, write_app_team_ratings
+from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_conferences, write_app_game_marks, write_app_players_slim, write_app_rosters, write_app_team_ratings
 from utils.seasons import CURRENT_SEASON as SEASONS_CURRENT
 from utils.class_year import attach_class_year
 from utils.stat_agg import META_KEYS, aggregate_game_stats, has_box_score, parse_stat_data as _parse_stat_data
@@ -1289,6 +1289,7 @@ def export_team_history(T: dict, output_dir: Path) -> None:
         })
 
     write_json(output_dir / "team_history.json", history)
+    write_app_conferences(history, output_dir)      # v4.47: the conference by season every screen reads, beside the full file
 
 
 # ---------------------------------------------------------------------------
@@ -1487,6 +1488,7 @@ def export_power_games(T: dict, output_dir: Path, season: int) -> None:
     for tid in out:
         out[tid].sort(key=lambda e: (bool(e.get("post")), e["week"] is None, e["week"] or 0))
     write_json(output_dir / f"power_games_{season}.json", out)
+    write_app_game_marks(season, out, output_dir)   # v4.47: the two flags every screen reads, beside the full file
 
 
 def export_game_logs(T: dict, output_dir: Path, season: int) -> None:

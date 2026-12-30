@@ -22,6 +22,8 @@ Writes the app's data/:
   draft.json  {players: {player_id: [year, round, pick, overall, nfl_team, position]},
                teams: {team_id: [[year, round, overall, name, player_id|null, position], ...]},
                linked, picks}
+  story_sources.json  v4.47: the rows This Week's storylines choose from (breakout calls, graded classes, each season's best
+               team performance), cut from trajectory.json, recruiting_roi.json and team_performance.json
   maps/{season}.json  2008-2026: {states: {ST: {players, rated, mean, elite, blue, top: [[ovr, player_id, name, team_id, pos]]}},
                teams_by_state: {ST: [team_id]}, unknown}, from the app's own roster files (read_app_rosters)
   player_extras/{season}.json  2014-2025: {player_id: {wepa: {passing|rushing|kicking: [wepa, plays]},
@@ -237,6 +239,60 @@ def build_player_extras(wepa: list[dict], success: list[dict], athlete: dict) ->
     return out
 
 
+# v4.47: the rows This Week's storylines choose from, cut out of three files the page otherwise reads whole for one row each
+# (trajectory.json 2.8 MB, recruiting_roi.json 1.8 MB, team_performance.json 0.9 MB). Each list is a superset of what its story
+# selects, so menuStorylines.js keeps its own selection and gives the same answer; tests/test_export_contract.py re-derives this
+# file from the three and fails if it is stale (scripts 13, 14 and 15 rewrite them; run 29 after).
+STORY_BREAKOUT_FIELDS = ("player_id", "team_id", "name", "position_group", "season", "current_ovr", "predicted_ovr", "proj_low",
+                         "proj_high", "vs_cohort", "trajectory_label")
+STORY_ROI_FIELDS = ("team_id", "school", "recruit_year", "n_recruits", "maturing", "hit_rate_pct", "hit_rate_shrunk_pct",
+                    "hit_rate_low_pct", "hit_rate_high_pct")
+STORY_PERF_FIELDS = ("team_id", "season", "school", "performance_residual", "performance_percentile")
+STORY_GEM_FIELDS = ("id", "team_id", "name", "team", "position_group", "season", "stars", "overall_rating")
+
+
+def build_story_sources(app_data: Path = APP_DATA_DIR) -> dict:
+    """story_sources.json: {trajectory: {meta: {predicts_season, model_mae}, rows: the breakout calls the story counts (rated 60+,
+    with a cohort comparison)}, roi: [the graded class of 15+ with the best shrunk hit rate], team_performance: {season: the row with
+    the largest residual}}. A tie keeps the first row in file order, as the page's reduce does."""
+    load = lambda f: json.loads((app_data / f).read_text(encoding="utf-8")) if (app_data / f).exists() else None
+    cut = lambda row, fields: {k: row.get(k) for k in fields}
+    traj = load("trajectory.json") or {}
+    meta = traj.get("_meta", {}) if isinstance(traj, dict) else {}
+    rows = traj.get("predictions", []) if isinstance(traj, dict) else traj
+    rate = lambda r: r["hit_rate_shrunk_pct"] if r.get("hit_rate_shrunk_pct") is not None else r["hit_rate_pct"]
+    top_roi = None
+    for r in load("recruiting_roi.json") or []:
+        if r.get("maturing") or (r.get("n_recruits") or 0) < 15 or r.get("hit_rate_pct") is None:
+            continue
+        if top_roi is None or rate(r) > rate(top_roi):
+            top_roi = r
+    best: dict = {}
+    for r in load("team_performance.json") or []:
+        if r.get("performance_residual") is None:
+            continue
+        k = str(r["season"])
+        if k not in best or r["performance_residual"] > best[k]["performance_residual"]:
+            best[k] = cut(r, STORY_PERF_FIELDS)
+    return {
+        "trajectory": {"meta": {"predicts_season": meta.get("predicts_season"), "model_mae": meta.get("model_mae")},
+                       "rows": [cut(r, STORY_BREAKOUT_FIELDS) for r in rows if r.get("trajectory_label") == "breakout"
+                                and (r.get("current_ovr") or 0) >= 60 and r.get("vs_cohort") is not None]},
+        "roi": [cut(top_roi, STORY_ROI_FIELDS)] if top_roi else [],
+        "team_performance": best,
+        # Hidden gems: of a season's players recruited at one or two stars and rated 75 or more, how many, and the best (highest
+        # rating, the first in file order on a tie, as the page's stable sort picks).
+        "gems": {str(y): _gems(players) for y in range(FIRST_SEASON, LAST_SEASON + 1) if (players := load(f"players_{y}.json")) is not None},
+    }
+
+
+def _gems(players: list[dict]) -> dict:
+    """{n, best} for the hidden-gem story: players with 1-2 stars rated 75+, and the highest rated of them."""
+    found = [p for p in players if 1 <= (p.get("stars") or 0) <= 2 and (p.get("overall_rating") or 0) >= 75]
+    best = max(found, key=lambda p: p["overall_rating"], default=None)   # max keeps the first of equals, as a stable sort does
+    return {"n": len(found), "best": {k: best.get(k) for k in STORY_GEM_FIELDS} if best else None}
+
+
 def build_map(season: int, teams: list[dict]) -> dict | None:
     """maps/{season}.json: per home state, the season's rostered players (count, rated, mean rating of the rated, 90+, four- and
     five-star recruits), its eight best by rating, and the FBS teams that play there. From the app's own roster files, so the
@@ -313,6 +369,12 @@ def main() -> None:
     draft = build_draft(_rows("draft_picks"), athlete)
     write_json(APP_DATA_DIR / "draft.json", draft, silent=True)
     print(f"  draft.json  {draft['picks']} picks, {draft['linked']} linked to a player ({draft['linked'] / max(1, draft['picks']):.1%})")
+
+    stories = build_story_sources()
+    write_json(APP_DATA_DIR / "story_sources.json", stories, silent=True)
+    print(f"  story_sources.json  {len(stories['trajectory']['rows'])} breakout calls, {len(stories['roi'])} best graded class, "
+          f"{len(stories['team_performance'])} seasons of team performance, "
+          f"{sum(v['n'] for v in stories['gems'].values())} hidden gems over {len(stories['gems'])} seasons")
 
     (APP_DATA_DIR / "maps").mkdir(exist_ok=True)
     app_teams = json.loads((APP_DATA_DIR / "teams.json").read_text(encoding="utf-8"))

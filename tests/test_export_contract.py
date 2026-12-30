@@ -971,3 +971,45 @@ class TestV446DeepData:
         rows = [r for y in doc["years"].values() for r in y["scored"]]
         off = [r for r in rows if abs((r[7] - r[8]) - r[9]) > 0.11]
         assert rows and not off, f"{len(off)} rows where result != after - expected: {off[:3]}"
+
+
+class TestV447DerivedFiles:
+    """v4.47: each small file a screen reads instead of a whole one is re-derived here from the whole one, so a run of the writer
+    of the whole file without the writer of the small one (scripts 13-15 without 29, a hand edit) fails instead of going stale."""
+
+    @staticmethod
+    def _module(name, path):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(name, Path(__file__).parent.parent / path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_story_sources_match_the_files_they_are_cut_from(self):
+        x29 = self._module("x29", "scripts/29_export_extras.py")
+        assert _load("story_sources.json") == json.loads(json.dumps(x29.build_story_sources(APP_DATA))), \
+            "story_sources.json is stale: re-run scripts/29_export_extras.py"
+
+    @pytest.mark.parametrize("season", [2016, 2025, 2026])
+    def test_game_marks_are_the_flagged_power_games(self, season):
+        pg = _load(f"power_games_{season}.json")
+        marks = _load(f"game_marks_{season}.json")
+        assert set(marks) == {t for t, g in pg.items() if g}, "a team with power games is missing from the marks, or the reverse"
+        for t, games in pg.items():
+            want = [[g.get("opp_id"), g.get("week"), int(bool(g.get("post"))), int(bool(g.get("conf"))), int(bool(g.get("title")))]
+                    for g in games if g.get("conf") or g.get("title")]
+            assert marks.get(t, []) == want, f"team {t}: marks differ from power_games_{season}.json"
+
+    def test_conferences_are_team_historys(self):
+        conf = _load("conferences.json")
+        want: dict = {}
+        for t, rows in _load("team_history.json").items():
+            for r in rows:
+                if r.get("conference"):
+                    want.setdefault(str(r["season"]), {})[t] = r["conference"]
+        assert conf == want, "conferences.json differs from team_history.json"
+
+    def test_offseason_head_is_the_offseason_files_counts(self):
+        full, head = _load("offseason_2027.json"), _load("offseason_2027_head.json")
+        assert head["portal"] == full["portal"] and head["teams"] == full["teams"]
+        assert head["class"]["committed_fbs"] == full["class"]["committed_fbs"]

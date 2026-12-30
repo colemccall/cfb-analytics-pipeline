@@ -219,6 +219,40 @@ def write_app_players_slim(season: int, players: list, app_data: Path = APP_DATA
     return path.stat().st_size
 
 
+def write_app_game_marks(season: int, power_games: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """v4.47: game_marks_{season}.json, the two flags every screen needs from power_games_{season}.json (0.35 MB for 2026), written
+    beside it by the same call: {team_id: [[opp_id, week, post, league, title], ...]}, only the games with a flag set, but every team
+    that has any power game is listed (an independent with none flagged gets []), because the app treats a team absent from the
+    file as unmarked and falls back to its derived conference rule. markScheduleGames() matches a schedule game on (opponent,
+    week, postseason) exactly as it did against the full file.
+    Returns the bytes written."""
+    from utils.json_utils import write_json
+    out = {}
+    for tid, games in power_games.items():
+        rows = [[g.get("opp_id"), g.get("week"), 1 if g.get("post") else 0, 1 if g.get("conf") else 0, 1 if g.get("title") else 0]
+                for g in games if g.get("conf") or g.get("title")]
+        if games:
+            out[str(tid)] = rows
+    path = Path(app_data) / f"game_marks_{season}.json"
+    write_json(path, out, silent=True)
+    return path.stat().st_size
+
+
+def write_app_conferences(history: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """v4.47: conferences.json, each team's conference by season, {season: {team_id: conference}}, written beside team_history.json
+    by the same call. Every screen needs it (a season's conference labels and standings); the whole history is 0.42 MB.
+    Returns the bytes written."""
+    from utils.json_utils import write_json
+    out: dict = {}
+    for tid, rows in history.items():
+        for r in rows or []:
+            if r.get("conference") and r.get("season") is not None:
+                out.setdefault(str(int(r["season"])), {})[str(tid)] = r["conference"]
+    path = Path(app_data) / "conferences.json"
+    write_json(path, {k: out[k] for k in sorted(out)}, silent=True)
+    return path.stat().st_size
+
+
 def write_app_team_ratings(rows: list, app_data: Path = APP_DATA_DIR) -> int:
     """Write team_ratings/{season}.json for every season in `rows`, drop seasons no longer present, and remove the whole
     team_ratings.json. Returns the number of season files written."""
