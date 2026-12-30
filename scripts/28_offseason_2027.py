@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -272,6 +273,10 @@ def main():
         print(f"  offline: portal {CYCLE} from {snap.name}, {len(entries):,} entries; class kept from the current file")
     else:
         load_dotenv()
+        # v4.51: the portal and the class change daily, and the API cache has no expiry, so this cycle's requests always skip it.
+        # Without this a second day's run returned the first day's rows and froze them under the new date (2026-12-30).
+        years = {y for y in os.getenv("CFB_REFRESH_YEARS", "").replace(" ", "").split(",") if y}
+        os.environ["CFB_REFRESH_YEARS"] = ",".join(sorted(years | {str(CYCLE)}))
         from utils.api_client import load_api_key, fetch_transfer_portal, fetch_recruiting
         key = load_api_key()
         entries = fetch_transfer_portal(key, CYCLE)

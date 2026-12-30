@@ -862,6 +862,7 @@ return_rate(year y) = share of class-year-y players on one roster found on any F
 
 scripts/28_offseason_2027.py -> cfb-analytics-app/data/offseason_2027.json; raw portal rows frozen daily to data/raw/portal_2027/{date}.json.
 2026-12-29: 2,814 entries, 1,873 from FBS schools, 1,818 linked (97.1%), 1,098 rated in 2026, 4 committed; 2,820 class commits to FBS schools, 87 classes ranked.
+v4.51: script 28 sets CFB_REFRESH_YEARS to include the cycle on every online run (the API cache has no expiry; the 2026-12-30 run had returned 2026-12-29's rows). 2026-12-30: 2,939 entries, 1,980 from FBS, 1,929 linked. Recruiting › Board counts back / left / in by position per school and flags each player's level move: Power (the earned rating's higher tier, the same 68 teams as SEC, Big Ten, Big 12, ACC and Notre Dame in 2026), Group of Five, FCS (not in the FBS list).
 v4.50: 1,119 of 1,824 linked entries have an earlier season (553 one, 333 two, 211 three, 22 four); the Portal's Earlier column shows the last three.
 Shown (v4.45) as the 2027 step of the season stepper: Recruiting › Portal, Classes and Prospects, a team's Overview (its outlook) and Roster (Dynasty), and the landing page; the screens list and count the file's rows and compute nothing of their own. The Roster's "back" is the 2026 roster minus the team's portal entries; the 7 entries left unlinked as ambiguous (a name held twice on one roster) are matched there by name, which drops both rows.
 
