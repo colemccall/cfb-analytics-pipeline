@@ -225,3 +225,12 @@ problem worse.
 - Mickey's drivers, comparables and path: `trajectory_detail.json`, key `26476`.
 - Interrupted-vs-clean comparison and the decline-rate table: computed across all 5,883
   projections and 18 seasons of historical transitions, 2026-08-12.
+
+
+## v4.52 - movers, provisional (mirrors METHODS `projection`)
+
+`scripts/validate_projection_movers.py` judges the published projection (from 2025, predicting 2026) against 2026 ratings to date,
+players with 6+ games, split by whether he changed schools. Moved (844): model MAE 6.76, carry-forward 8.93, 80% coverage 87.6%,
+bias −2.12. Stayed (1,899): 6.55, 9.56, 90.7%, −2.70. Offence moved (301): 7.49 against 9.06; defence moved (543): 6.36 against 8.85.
+Provisional: ratings to date are not final, and the 6-game filter keeps players who earned the field. Re-run with `--final` after the
+season closes (`docs/RUNBOOK_SEASON_CLOSE.md`); the portal Board's 2027 projection ships only if movers beat carry-forward there.
