@@ -972,3 +972,13 @@ rating (past)   = mean of members' team_ratings/{season}.json overall_rating
 
 Each season is measured against that season's average FBS team, so the year-by-year order is relative to its era. Conference ranked #1
 2008-2026: SEC 12, Big 12 4, Pac-12 2, Big Ten 1. 2020's median 80% range is 13.4 points wide against 4.9 in the other seasons.
+
+
+## v4.58 - draft or transfer candidates on the 2027 depth chart (mirrors METHODS `depth-chart-2027`)
+
+```
+candidate = back with class_year 3 or 4 and live 2026 rating > 85   (replaces the fourth-year "may not be back" mark)
+```
+
+Of 1,178 such player-seasons 2021-2025 (scripts/research/draft_candidate_outcomes.py): back 46.7%, drafted 28.3%, transferred 12.6%,
+gone with no recorded pick 12.5%; below 85: back 59.1%.

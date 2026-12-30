@@ -538,3 +538,11 @@ reading moves.
 | Drop Independents from the solve too | rejected | Their games link several conferences (Notre Dame plays the ACC, Big Ten and others) |
 | Plot teams at their strength instead of national rank | rejected | The question is about the top 10 and top 30, which are ranks; the rank matches Rankings |
 | One coloured line per conference over time | rejected | Ten or eleven hues cannot be told apart; one conference in the accent over grey context |
+
+
+## v4.58 - draft or transfer candidates (mirrors METHODS `depth-chart-2027`)
+
+| Option | Status | Why |
+|---|---|---|
+| Label candidates "probable" | rejected | 53.3% of past candidates left: more likely than not, but only just |
+| Remove candidates from the chart | rejected | 46.7% were back the next season |
