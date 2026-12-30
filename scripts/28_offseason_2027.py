@@ -176,6 +176,34 @@ def build_class(recruits: list[dict], team_id_of: dict) -> dict:
             "top_n": CLASS_TOP_N, "prospects": prospects, "teams": rows}
 
 
+# v4.50: a portal row's earlier seasons, read from the app's slim season files (utils.store.write_app_players_slim): one
+# [season, rating, team_abbr, games, basis] per season before ROSTER_SEASON that has a row for him, oldest first. rating is the
+# season's published overall (null for a withheld lineman), basis its rating_basis, so a recruiting-only year says so.
+CAREER_FIELDS = ("season", "overall_rating", "team_abbr", "games_played", "rating_basis")
+# No one in the 2026 portal played before 2020: five seasons of eligibility plus the 2020 COVID year is seven seasons ending in 2026.
+# An earlier row under the same player id is another person (measured: 1 of 1,119 careers, an FAU id with 2016-2019 and 2024-2025).
+CAREER_FIRST_SEASON = ROSTER_SEASON - 6
+
+
+def careers(player_ids: set, app_data: Path = APP_DATA) -> dict:
+    """{player_id: [[season, rating, team_abbr, games, basis], ...]} over the slim season files from CAREER_FIRST_SEASON to the one
+    before ROSTER_SEASON."""
+    out: dict = {}
+    for path in sorted(Path(app_data).glob("players_slim_[0-9]*.json")):
+        season = int(path.stem.rsplit("_", 1)[1])
+        if season >= ROSTER_SEASON or season < CAREER_FIRST_SEASON:
+            continue
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        at = {f: i for i, f in enumerate(doc["fields"])}
+        for row in doc["rows"]:
+            pid = row[at["id"]]
+            if pid in player_ids:
+                out.setdefault(pid, []).append([None if row[at[f]] == "~" else row[at[f]] for f in CAREER_FIELDS])
+    for rows in out.values():
+        rows.sort(key=lambda r: r[0])
+    return out
+
+
 def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[list[dict], dict]:
     """Every portal entry, linked to its 2026 roster row where it can be, and the linking counts."""
     pool, how = [], Counter()
@@ -194,6 +222,10 @@ def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[li
             "position_group": row.get("position_group") if row else None, "class_year": row.get("class_year") if row else None,
             "rating_2026": rating, "rating_basis": basis, "games_2026": row.get("live_games") if row else None,
         })
+    history = careers({p["player_id"] for p in pool if p["player_id"] is not None})
+    for p in pool:
+        if p["player_id"] is not None:
+            p["career"] = history.get(p["player_id"], [])
     pool.sort(key=lambda p: (p["portal_date"] or "9999"), reverse=True)
     return pool, dict(how)
 

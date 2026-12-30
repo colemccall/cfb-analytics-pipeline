@@ -120,3 +120,20 @@ class TestExport:
 
     def test_team_counts_add_up_to_the_pool(self, export):
         assert sum(t["out"] for t in export["teams"].values()) == export["portal"]["from_fbs"]
+
+    def test_careers_are_the_slim_season_rows(self, export):
+        """v4.50: a portal row's earlier seasons are exactly his rows in the slim season files, 2020 to the season before 2026."""
+        linked = [x for x in export["pool"] if x["player_id"] is not None]
+        assert all("career" in x for x in linked) and not any("career" in x for x in export["pool"] if x["player_id"] is None)
+        want = {}
+        for path in sorted(APP_DATA.glob("players_slim_[0-9]*.json")):
+            season = int(path.stem.rsplit("_", 1)[1])
+            if not o28.CAREER_FIRST_SEASON <= season < o28.ROSTER_SEASON:
+                continue
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            at = {f: i for i, f in enumerate(doc["fields"])}
+            for row in doc["rows"]:
+                want.setdefault(row[at["id"]], []).append([None if row[at[f]] == "~" else row[at[f]] for f in o28.CAREER_FIELDS])
+        for x in linked:
+            assert x["career"] == sorted(want.get(x["player_id"], []), key=lambda r: r[0]), x["name"]
+        assert all(r[0] >= o28.CAREER_FIRST_SEASON for x in linked for r in x["career"])

@@ -854,12 +854,15 @@ link        = origin team's 2026 roster only, folded names: one exact -> linked;
               two or more rows with the name -> (v4.46) same position group (ATH any): the row with most 2026 games, then the only
               one with stars or rating_prev ("duplicate"; other ids in also_ids); else "ambiguous" (not linked); none -> "none"
 rating_2026 = live_rating if live_status == "rated" else null   (never a projection)
+career      = (v4.50) seasons 2020-2025 with a row for his player_id in players_slim_{season}.json, oldest first:
+              [season, overall_rating, team_abbr, games_played, rating_basis]; pre-2020 rows dropped (no 2026 player has one)
 class rank  = mean composite of the best 15 committed 2027 recruits; under 15 -> unranked
 return_rate(year y) = share of class-year-y players on one roster found on any FBS roster the next season, 2023-24 to 2025-26
 ```
 
 scripts/28_offseason_2027.py -> cfb-analytics-app/data/offseason_2027.json; raw portal rows frozen daily to data/raw/portal_2027/{date}.json.
 2026-12-29: 2,814 entries, 1,873 from FBS schools, 1,818 linked (97.1%), 1,098 rated in 2026, 4 committed; 2,820 class commits to FBS schools, 87 classes ranked.
+v4.50: 1,119 of 1,824 linked entries have an earlier season (553 one, 333 two, 211 three, 22 four); the Portal's Earlier column shows the last three.
 Shown (v4.45) as the 2027 step of the season stepper: Recruiting › Portal, Classes and Prospects, a team's Overview (its outlook) and Roster (Dynasty), and the landing page; the screens list and count the file's rows and compute nothing of their own. The Roster's "back" is the 2026 roster minus the team's portal entries; the 7 entries left unlinked as ambiguous (a name held twice on one roster) are matched there by name, which drops both rows.
 
 ## v4.46 - polls, lines, weather, coaches, the draft, WEPA and the home-state map
