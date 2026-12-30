@@ -492,3 +492,12 @@ reading moves.
 | Judge a portal mover against carry-forward | Rejected | MAE 10.55 against 9.63 for the stayer-matched expectation |
 | Player files slim as one object per row | Rejected | 2026: 8.9 MB; by column (field names once) 3.0 MB, rebuilt into objects in the loader |
 
+
+
+## v4.52 - portal demand (mirrors METHODS `portal-demand`)
+
+| Option | Basis | Status | Why |
+|---|---|---|---|
+| Train only on the last two or three cycles | rehearsals 2025 and 2026 | rejected | 0.002 to 0.010 lower log loss, but chosen by looking at the test cycles themselves; all cycles kept |
+| No label shift | the same tests | rejected | log loss 0.899 / 0.927 against 0.891 / 0.911, and a larger bias; the gate passes either way, so the shift does not move it |
+| Take a missing destination as "none" as recorded | 9,870 entrants | rejected | 508 withdrawals and 271 unrecorded FBS landings were mislabelled; fixing them took log loss from 0.943 / 0.979 to 0.899 / 0.927 before the shift |

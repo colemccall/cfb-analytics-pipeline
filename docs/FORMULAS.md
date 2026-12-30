@@ -895,3 +895,28 @@ result   = after - expected; a mover with no rating at the new school is listed,
 scripts/24_portal_level_change.py -> data/portal_outcomes.json. 2021-2025: 3,354 judged, 479 with no rating after.
 MAE 9.63 against 10.55 for carry-forward. Result vs next season's residual: r = -0.151 (shuffled 500x: -0.058 to 0.051);
 beat by 12+ (169): next season -1.08; fell 12+ short (120): +1.80.
+
+
+## v4.52 - portal demand (mirrors METHODS `portal-demand`)
+
+```
+landed  = P4 | G5 | none          (his FBS destination's level the season he arrived; none = no FBS destination)
+          none, but back on his own roster the next season -> withdrew, left out (22 to 238 a cycle, 508 in all)
+          none, but on another FBS roster the next season  -> that school's level (18 to 87 a cycle, 271 in all)
+inputs  = origin P4, rating, rating built from his own games, games, best earlier rating, stars, composite,
+          years since his class, class year, rating x origin P4, stars x origin P4, position group
+          each numeric input has a missing flag; missing is 0 with the flag set, never a fabricated value
+P       = softmax(standardized inputs . W)   multinomial logistic regression, C = 1
+P'(k)   = P(k) . share_latest(k) / share_train(k), renormalized   (label shift to the latest finished cycle)
+test    : fit 2021-2024, shift to 2024's shares, score 2025 and 2026; gate = lower log loss than every baseline on both
+shipped : fit 2021-2026, shift to 2026's shares, read the 2027 entrants
+driver  = production if setting his production inputs to unknown moves P(Power) more than setting his pedigree inputs to
+          unknown, else pedigree; unproven when he has neither a rating nor games
+scripts/30_portal_demand.py -> cfb-analytics-app/data/portal_demand_2027.json  (run after script 28)
+```
+
+A 2027 entrant's inputs are his live 2026 rating and games from offseason_2027.json; "built from his own games" is 3 or more games.
+Evidence (log loss, out of sample): 2025 model 0.891 vs rating+origin 0.947, rating alone 0.995, same level 1.059; 2026 model 0.911 vs
+0.971, 0.994, 1.059. Production shuffled: 1.035 / 1.025. Pedigree shuffled: 0.903 / 0.924. Rehearsal 2021-2025 -> 2026: 0.886,
+P(Power) 6.7 points low on average. Limits: low by more each cycle; not a price; landing is not fit; 765 of 1,928 readings are for
+unproven entrants; 1,010 unlinked entries get none.
