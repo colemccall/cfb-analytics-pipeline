@@ -520,3 +520,12 @@ reading moves.
 |---|---|---|
 | Keep reading 2027 entrants on their live 2026 rating | rejected | The model trains and was tested on finished-season ratings; live runs 3.48 higher for the 1,164 entrants rated both ways. It read closer to where players land only by offsetting the measured low bias with a scale mismatch. Finished inputs: rank correlation 0.966 with live, mean P(Power) 49.7% against 52.4%. |
 | A sort by projected gain (2027 minus 2026) | rejected | The two numbers are on different scales until the site's 2026 switches to finished ratings. |
+
+
+## v4.56 - the 2027 depth chart (mirrors METHODS `depth-chart-2027`)
+
+| Option | Status | Why |
+|---|---|---|
+| Remove fourth-years too | rejected | 63.9% of fourth-years were on a roster the next season |
+| Keep everyone not in the portal | rejected | Leaves every player out of eligibility on the chart; the owner asked for fifth-years removed |
+| Place recruits among rated players by a grade-to-rating map | rejected | No measured map ships; recruits follow every rated player |

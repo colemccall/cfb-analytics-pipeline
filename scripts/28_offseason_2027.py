@@ -222,6 +222,22 @@ def projections(cycle: int = CYCLE, app_data: Path = APP_DATA) -> dict:
             for x in doc.get("predictions", []) if x.get("predicted_ovr") is not None}
 
 
+def write_team_projections(rosters: dict, proj: dict, app_data: Path = APP_DATA) -> int:
+    """v4.56: projections_{CYCLE}/{team_id}.json, {player_id: [predicted, low, high, from_rating, label, confidence]} for each
+    player on the team's ROSTER_SEASON roster that script 15 projects. The 2027 depth chart orders returners by it; one team's file
+    is a few KB where trajectory.json is 2.8 MB. A cycle with no projection writes nothing and removes nothing."""
+    if not proj:
+        return 0
+    out_dir = Path(app_data) / f"projections_{CYCLE}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for team_id, roster in rosters.items():
+        rows = {str(p["player_id"]): proj[p["player_id"]] for p in roster if p.get("player_id") in proj}
+        (out_dir / f"{team_id}.json").write_text(json.dumps(rows, separators=(",", ":")), encoding="utf-8")
+        n += len(rows)
+    return n
+
+
 def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[list[dict], dict]:
     """Every portal entry, linked to its 2026 roster row where it can be, and the linking counts."""
     pool, how = [], Counter()
@@ -312,6 +328,8 @@ def main():
     rosters = rosters_by_season[ROSTER_SEASON]
 
     pool, how = build_pool(entries, rosters, team_id_of)
+    n_proj = write_team_projections(rosters, projections())
+    print(f"  projections_{CYCLE}/: {n_proj:,} roster players projected, {len(rosters)} teams")
     klass = prev["class"] if offline else build_class(recruits, team_id_of)
     by_team = build_teams(pool, rosters, klass, [t["id"] for t in teams])
     months = Counter((p["portal_date"] or "")[:7] or "undated" for p in pool)

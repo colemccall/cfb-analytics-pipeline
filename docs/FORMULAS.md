@@ -947,3 +947,16 @@ $155,500 (910) / $28,000 (633); defensive backs $114,000 (1,170) / $24,000 (776)
 
 Limits: a cohort's range, never a player's price or a school's budget; revenue share only on screen; a dated snapshot; CSC's
 positions are what schools reported (an EDGE listed as a linebacker is in CSC's linebacker cohort); never in a rating.
+
+
+## v4.56 - the 2027 depth chart (mirrors METHODS `depth-chart-2027`)
+
+```
+back      = 2026 roster - portal entrants (by id, also_ids, else name) - {class_year >= 5}
+flagged   = back with class_year == 4                              ("may not be back")
+arriving  = portal entries with to_team_id == team  +  the team's 2027 class
+order     = 2027 projection if any, else live 2026 rating, best first; then the rest by composite grade, then stars
+```
+
+The fifth-year rule is the owner's assumption: 42.8% of fifth-years, 23.1% of sixth-years and 63.9% of fourth-years were on some roster
+the next season (2016-2025). Script 28 writes each team's projections to the app's data/projections_2027/{team_id}.json.

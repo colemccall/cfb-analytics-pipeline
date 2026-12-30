@@ -168,3 +168,14 @@ class TestProjections:
         assert len(rows) == doc["portal"]["projected"] > 0
         for x in rows:
             assert x["player_id"] in by and abs(x["proj"][0] - by[x["player_id"]]["predicted_ovr"]) < 0.06
+
+
+
+def test_team_projections_are_one_file_per_team_holding_only_its_projected_players(tmp_path):
+    """v4.56: projections_{CYCLE}/{team_id}.json for the 2027 depth chart; nothing is written when there is no projection."""
+    rosters = {13: [{"player_id": 1}, {"player_id": 2}], 14: [{"player_id": 3}]}
+    proj = {1: [80.0, 72.0, 88.0, 78.0, "steady", "high"], 3: [70.0, 60.0, 80.0, 69.0, None, "low"]}
+    assert o28.write_team_projections(rosters, proj, tmp_path) == 2
+    got = json.loads((tmp_path / f"projections_{o28.CYCLE}" / "13.json").read_text(encoding="utf-8"))
+    assert got == {"1": [80.0, 72.0, 88.0, 78.0, "steady", "high"]}
+    assert o28.write_team_projections(rosters, {}, tmp_path / "none") == 0 and not (tmp_path / "none").exists()
