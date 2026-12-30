@@ -915,7 +915,10 @@ driver  = production if setting his production inputs to unknown moves P(Power) 
 scripts/30_portal_demand.py -> cfb-analytics-app/data/portal_demand_2027.json  (run after script 28)
 ```
 
-A 2027 entrant's inputs are his live 2026 rating and games from offseason_2027.json; "built from his own games" is 3 or more games.
+A 2027 entrant's inputs are his 2026 games from offseason_2027.json and, since v4.55, his 2026 rating and its basis from the
+finished ratings store (engine edge), the scale the model trains on; a player the finished run does not rate falls back to his live
+rating, with 3 or more games standing in for the basis. Live runs 3.48 higher for the 1,164 entrants rated both ways; moving to
+finished lowers mean P(Power) from 52.4% to 49.7% (rank correlation 0.966), on top of the 6.7-point low bias already measured.
 Evidence (log loss, out of sample): 2025 model 0.891 vs rating+origin 0.947, rating alone 0.995, same level 1.059; 2026 model 0.911 vs
 0.971, 0.994, 1.059. Production shuffled: 1.035 / 1.025. Pedigree shuffled: 0.903 / 0.924. Rehearsal 2021-2025 -> 2026: 0.886,
 P(Power) 6.7 points low on average. Limits: low by more each cycle; not a price; landing is not fit; 765 of 1,928 readings are for

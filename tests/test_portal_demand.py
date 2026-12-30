@@ -75,3 +75,14 @@ class TestShippedReadings:
         linked = {str(x["player_id"]) for x in pool if x.get("player_id")}
         assert set(self.doc["players"]) <= linked
         assert len(self.doc["players"]) >= 0.95 * len(linked)
+
+
+def test_a_finished_rating_replaces_the_live_one_and_sets_the_basis():
+    """v4.55: a 2027 entrant is read on his finished 2026 rating and its basis when the store has it, else on the live reading."""
+    x = {"player_id": 5, "rating_2026": 81.0, "games_2026": 2, "career": [[2025, 70.0, "X", 12, "production"]], "stars": 3,
+         "position_group": "WR", "class_year": 3}
+    live = demand.pool_features(x, {})
+    fin = demand.pool_features(x, {}, {5: (77.5, "production")})
+    assert live["rating"] == 81.0 and live["production"] is False          # 2 games: the live reading is not built from his play
+    assert fin["rating"] == 77.5 and fin["production"] is True
+    assert demand.pool_features(x, {}, {6: (60.0, "blended")}) == live          # someone else's finished rating changes nothing

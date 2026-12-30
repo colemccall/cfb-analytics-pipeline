@@ -513,3 +513,10 @@ reading moves.
 | Switch the site's 2026 player numbers to the finished ratings now | deferred | About 20 call sites in 10 app files branch on the live / projected season lists, and the title game is unplayed. The finished ratings are the 2027 projection's base meanwhile; they run 2.81 below live (r 0.912, 4,416 players with 6+ games). |
 | Script 16 for 2027 | rejected | No 2027 roster exists to project. |
 | trajectory.json on the Portal | rejected | 2.8 MB for 931 rows; script 28 carries the five fields instead (+33 KB). |
+
+## v4.55 - demand on finished 2026 inputs (mirrors METHODS `portal-demand`)
+
+| Option | Status | Why |
+|---|---|---|
+| Keep reading 2027 entrants on their live 2026 rating | rejected | The model trains and was tested on finished-season ratings; live runs 3.48 higher for the 1,164 entrants rated both ways. It read closer to where players land only by offsetting the measured low bias with a scale mismatch. Finished inputs: rank correlation 0.966 with live, mean P(Power) 49.7% against 52.4%. |
+| A sort by projected gain (2027 minus 2026) | rejected | The two numbers are on different scales until the site's 2026 switches to finished ratings. |

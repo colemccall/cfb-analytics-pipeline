@@ -291,12 +291,36 @@ def misses(P, rows, names, k=10) -> dict:
             "highest_power_landed_power": [row(i) for i in hits]}
 
 
-def pool_features(x: dict, recruits: dict) -> dict:
-    """The same inputs for a 2027 entrant, from the portal file: his live 2026 rating and games (built from his own games at 3 or
-    more, the rule the history's rating basis follows), his earlier seasons, stars and recruiting class."""
+READ_FINISHED = {"n": 0}          # v4.54: how many readings used the finished 2026 rating (set by read_pool)
+
+
+def finished_ratings(season: int = CYCLE - 1) -> dict:
+    """{player_id: (rating, basis)} for `season` from the ratings store (engine edge) when that season has been rated as finished,
+    else {}. v4.54: the history's inputs are finished-season ratings (the slim files), so a 2027 entrant is read on the same scale;
+    his live rating to date runs 3.48 higher on average (1,164 entrants rated both ways)."""
+    from utils.store import read_ratings
+    r = read_ratings("edge")
+    r = r[(r["season"] == season) & r["overall_rating"].notna()]
+    if r.empty:
+        return {}
+    ps = read_raw("player_seasons")
+    ps = ps[ps["season"] == season]
+    pid = dict(zip(ps["id"], ps["player_id"]))
+    return {pid[a]: (float(b), c) for a, b, c in zip(r["player_season_id"], r["overall_rating"], r["rating_basis"]) if a in pid}
+
+
+def pool_features(x: dict, recruits: dict, final: dict | None = None) -> dict:
+    """The same inputs for a 2027 entrant, from the portal file: his 2026 rating and games, his earlier seasons, stars and recruiting
+    class. The rating is his finished 2026 and its basis when `final` holds him (v4.54), else his live rating to date, built from his
+    own games at 3 or more (the rule the history's rating basis follows)."""
     earlier = [c[1] for c in (x.get("career") or []) if c[1] is not None]
     stars, comp, ry = recruits.get(x["player_id"], (None, None, None))
     games = x.get("games_2026")
+    if final and x["player_id"] in final:
+        rating, basis = final[x["player_id"]]
+        return {"origin_p4": None, "rating": rating, "production": basis == "production",
+                "games": games, "peak": max(earlier) if earlier else None, "stars": stars if stars is not None else x.get("stars"),
+                "composite": comp, "years_in": (CYCLE - ry) if ry else None, "group": x.get("position_group"), "class_year": x.get("class_year")}
     return {"origin_p4": None, "rating": x.get("rating_2026"), "production": x.get("rating_2026") is not None and (games or 0) >= 3,
             "games": games, "peak": max(earlier) if earlier else None, "stars": stars if stars is not None else x.get("stars"),
             "composite": comp, "years_in": (CYCLE - ry) if ry else None, "group": x.get("position_group"), "class_year": x.get("class_year")}
@@ -319,6 +343,7 @@ def read_pool(history, level, recruits):
     scaler, model = fit(history)
     latest = [r for r in history if r["year"] == TEST[1]]
     doc = json.loads((APP_DATA / f"offseason_{CYCLE}.json").read_text(encoding="utf-8"))
+    final = finished_ratings()
     out, skipped = {}, Counter()
     for x in doc["pool"]:
         if not x.get("player_id"):
@@ -328,10 +353,11 @@ def read_pool(history, level, recruits):
         if origin is None:
             skipped["not from an FBS school"] += 1
             continue
-        f = {**pool_features(x, recruits), "origin_p4": origin == "P4"}
+        f = {**pool_features(x, recruits, final), "origin_p4": origin == "P4"}
         P = prior_shift(predict(scaler, model, [{"f": f}]), history, latest)[0]
         out[str(x["player_id"])] = [round(float(v), 3) for v in P] + [driver(scaler, model, f)]
     coef = model.coef_ / 1.0                      # standardized inputs: one unit is one standard deviation
+    READ_FINISHED["n"] = sum(1 for k in out if int(k) in final)
     return out, dict(skipped), {CLASSES[k]: dict(sorted(zip(FEATURE_NAMES, np.round(coef[k], 3).tolist()), key=lambda kv: -abs(kv[1]))[:8])
                                 for k in range(len(CLASSES))}
 
@@ -353,7 +379,8 @@ def main():
     readings, skipped, coefs = read_pool(history, level, recruits)
     meta = {"cycle": CYCLE, "classes": CLASSES, "fields": ["p_power", "p_group_of_five", "p_no_fbs", "driver"],
             "trained_on": [TRAIN[0], TEST[1]], "n_trained": len(history), "skipped": skipped, "drivers": dict(Counter(v[3] for v in readings.values())),
-            "top_coefficients": coefs, "validation": report}
+            "top_coefficients": coefs, "validation": report,
+            "inputs_2027": {"finished_2026": READ_FINISHED["n"], "live_2026": len(readings) - READ_FINISHED["n"]}}
     OUT_PATH.write_text(json.dumps({"meta": meta, "players": readings}, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {OUT_PATH.name} ({OUT_PATH.stat().st_size / 1024:.1f} KB): {len(readings)} readings, skipped {skipped}, drivers {meta['drivers']}")
 
