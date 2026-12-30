@@ -62,7 +62,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils import opponent_strength as ostr  # noqa: E402
-from utils.store import fill_shutouts  # noqa: E402
+from utils.store import fill_shutouts, write_app_weekly_team_files  # noqa: E402
 from utils.seasons import REGULAR_SEASON_GAMES  # noqa: E402
 from utils.stat_agg import META_KEYS, parse_stat_data  # noqa: E402
 from utils.game_grades import MARGIN_CAP, SEASON_GAMES, conf_lookup, player_game_grade, team_game_grade  # noqa: E402,F401
@@ -346,6 +346,7 @@ def main() -> None:
             dest.mkdir(parents=True, exist_ok=True)
             (dest / name).write_text(text, encoding="utf-8")
         print(f"wrote {name} ({len(text) / 1e6:.2f} MB)")
+    write_app_weekly_team_files(doc_t, APP_DATA)   # v4.48: one file per team beside weekly_teams_{season}.json, for a team page
 
 
 if __name__ == "__main__":

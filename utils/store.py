@@ -284,11 +284,39 @@ def read_app_team_ratings(app_data: Path = APP_DATA_DIR) -> list:
     return out
 
 
+def write_app_weekly_team_files(doc: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """v4.48: weekly_teams/{season}/{team_id}.json, one team's weeks from weekly_teams_{season}.json, written beside it by the same
+    callers (scripts 17b and refresh_earned): {season, weeks, generated_at, n_teams, team: {school, weeks}}. A team page draws one
+    team's chart and read every team's (0.73 MB for 2026); n_teams is the count the chart's rank axis needs. Teams no longer in the
+    doc lose their file. Returns the number written."""
+    from utils.json_utils import write_json
+    folder = Path(app_data) / "weekly_teams" / str(doc["season"])
+    folder.mkdir(parents=True, exist_ok=True)
+    teams = doc.get("teams", {})
+    for old in folder.glob("*.json"):
+        if old.stem not in teams:
+            old.unlink()
+    for tid, team in teams.items():
+        write_json(folder / f"{tid}.json", {"season": doc["season"], "weeks": doc.get("weeks"), "generated_at": doc.get("generated_at"),
+                                            "n_teams": len(teams), "team": team}, silent=True)
+    return len(teams)
+
+
+LIVE_TOP_PLAYERS = 25
+LIVE_TOP_FIELDS = ("player_id", "name", "team", "team_id", "position_group", "overall_rating")
+
+
 def write_app_live(doc: dict, app_data: Path = APP_DATA_DIR) -> None:
     """Write a live season's file without its player list (live_{season}.json) and the list on its own
     (live_players_{season}.json: season, through_week, generated_at, players). `doc` is not changed."""
     season = doc["season"]
     head = {k: v for k, v in doc.items() if k != "players"}
+    # v4.48: This Week's top-players panel shows the best 10; it read the whole player list (1.66 MB for 2026) to find them. The
+    # head, which every screen already loads, carries the best LIVE_TOP_PLAYERS, in the order the app's stable sort would give
+    # (rating descending, list order on a tie), so its top 10 are the list's top 10.
+    rated = [p for p in doc.get("players", []) if p.get("overall_rating") is not None]
+    head["top_players"] = [{k: p.get(k) for k in LIVE_TOP_FIELDS}
+                           for p in sorted(rated, key=lambda p: -p["overall_rating"])[:LIVE_TOP_PLAYERS]]
     players = {"season": season, "through_week": doc.get("through_week"), "generated_at": doc.get("generated_at"),
                "players": doc.get("players", [])}
     Path(app_data).mkdir(parents=True, exist_ok=True)
@@ -304,6 +332,7 @@ def read_app_live(season: int, app_data: Path = APP_DATA_DIR, *, players: bool =
         return None
     doc = json.loads(path.read_text(encoding="utf-8"))
     if players:
+        doc.pop("top_players", None)      # v4.48: derived from the players by write_app_live; the whole file never held it
         extra = Path(app_data) / f"live_players_{season}.json"
         doc["players"] = json.loads(extra.read_text(encoding="utf-8"))["players"] if extra.exists() else doc.get("players", [])
     return doc

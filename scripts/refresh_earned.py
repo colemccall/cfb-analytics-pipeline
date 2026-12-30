@@ -16,7 +16,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils.results_rating import EARNED_FIELDS, earned_ratings, season_earned  # noqa: E402
-from utils.store import fill_shutouts, read_raw, write_app_live  # noqa: E402
+from utils.store import fill_shutouts, read_raw, write_app_live, write_app_weekly_team_files  # noqa: E402
 
 COMPUTED = ROOT / "data" / "computed"
 APP = ROOT.parent / "cfb-analytics-app" / "data"
@@ -85,6 +85,7 @@ def main() -> None:
         if not check:
             for dest in (COMPUTED, APP):
                 (dest / path.name).write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+            write_app_weekly_team_files(doc, APP)   # v4.48: the per-team copies a team page reads
     for k, (gap, missing, n) in worst.items():
         if not check or gap > 0.006 or missing:
             print(f"  {k}: largest difference {gap}, {missing} of {n} with a number on one side only")

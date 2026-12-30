@@ -1013,3 +1013,23 @@ class TestV447DerivedFiles:
         full, head = _load("offseason_2027.json"), _load("offseason_2027_head.json")
         assert head["portal"] == full["portal"] and head["teams"] == full["teams"]
         assert head["class"]["committed_fbs"] == full["class"]["committed_fbs"]
+
+
+class TestV448DerivedFiles:
+    """v4.48: a team page reads its own weekly file, and This Week the live head's top players; each equals its source."""
+
+    @pytest.mark.parametrize("season", [2024, 2025, 2026])
+    def test_weekly_team_files_are_the_season_files_teams(self, season):
+        whole = _load(f"weekly_teams_{season}.json")
+        folder = APP_DATA / "weekly_teams" / str(season)
+        assert {p.stem for p in folder.glob("*.json")} == set(whole["teams"]), "the per-team files are not the season file's teams"
+        for tid, team in whole["teams"].items():
+            one = _load(f"weekly_teams/{season}/{tid}.json")
+            assert one["team"] == team and one["n_teams"] == len(whole["teams"]) and one["weeks"] == whole["weeks"], f"team {tid} differs"
+
+    def test_live_head_top_players_are_the_lists_best(self):
+        head = json.loads((APP_DATA / "live_2026.json").read_text(encoding="utf-8"))   # the head as the app reads it, not _load's whole doc
+        players = _load("live_players_2026.json")["players"]
+        rated = [p for p in players if p.get("overall_rating") is not None]
+        want = [p["player_id"] for p in sorted(rated, key=lambda p: -p["overall_rating"])[:25]]
+        assert [p["player_id"] for p in head["top_players"]] == want, "the head's top players are not the list's best 25"
