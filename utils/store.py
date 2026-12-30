@@ -191,6 +191,34 @@ def read_app_rosters(season: int, app_data: Path = APP_DATA_DIR) -> dict | None:
     return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in files}
 
 
+# A cell for a field the row did not have at all (as opposed to null): written as the string "~", which no slim field ever holds.
+_ABSENT = "~"
+
+# v4.46: the fields the list screens read (Players, Talent vs Production, This Week's storylines, a card's production percentile).
+# players_slim_{season}.json is players_{season}.json cut to these, written beside it by the same call, so it cannot go stale.
+# Stats, SHAP, archetypes and projection detail stay in the full file and on the per-team roster files the card reads.
+PLAYERS_SLIM_FIELDS = (
+    "id", "name", "season", "team", "team_abbr", "team_id", "team_color", "conference", "position", "position_group", "class_year",
+    "height_in", "weight_lbs", "hometown_state", "stars", "games_played", "overall_rating", "rating_status", "rating_basis",
+    "provenance", "projection_source", "edge_score", "live_rating", "live_status", "live_games", "live_through_week", "live_basis",
+    "rating_prev", "rating_prev_status", "rating_prev_basis",
+)
+
+
+def write_app_players_slim(season: int, players: list, app_data: Path = APP_DATA_DIR) -> int:
+    """Write players_slim_{season}.json: every row of the full player file, cut to PLAYERS_SLIM_FIELDS and stored by column,
+    {"fields": [...], "rows": [[...], ...]}, so the 30 names are written once instead of on every row (2026: 8.9 MB as objects, the
+    columnar form below). Only fields present in some row are listed, so a finished season carries no live_* column and the app's
+    hasTrio() (live_status !== undefined) still tells it from a live one. dataLoader.fetchSeasonPlayersSlim() rebuilds the objects,
+    leaving out a field that was absent from that row. Returns the bytes written."""
+    present = [k for k in PLAYERS_SLIM_FIELDS if any(k in p for p in players)]
+    rows = {"fields": present, "rows": [[p.get(k, _ABSENT) for k in present] for p in players]}
+    from utils.json_utils import write_json   # the one writer: compact, NaN to null, allow_nan=False
+    path = Path(app_data) / f"players_slim_{season}.json"
+    write_json(path, rows, silent=True)
+    return path.stat().st_size
+
+
 def write_app_team_ratings(rows: list, app_data: Path = APP_DATA_DIR) -> int:
     """Write team_ratings/{season}.json for every season in `rows`, drop seasons no longer present, and remove the whole
     team_ratings.json. Returns the number of season files written."""

@@ -15,7 +15,9 @@ What it cannot see: a transfer who never earns a rating again (did not play, or 
 players who got on the field. The count of those who left no rating is published beside each move type, because that is where the
 survivorship sits.
 
-Output: cfb-analytics-app/data/transfer_level_change.json
+Output: cfb-analytics-app/data/transfer_level_change.json, and (v4.46) cfb-analytics-app/data/portal_outcomes.json: every scored
+transfer one by one (who beat the stayers like him and who fell short), plus every transfer who left no rating at the new school,
+so the misses are listed beside the hits. The per-player residual is the same number the summaries average; nothing new is fitted.
 
 Usage:
     python scripts/24_portal_level_change.py
@@ -104,7 +106,7 @@ def build() -> dict:
     rated, level, names, transfers = load_inputs()
     moved = {(int(t.player_id), int(t.transfer_year)) for t in transfers.itertuples(index=False) if t.player_id == t.player_id}
     stay = stayer_table(rated, level, moved)
-    rows, no_after = [], defaultdict(int)
+    rows, no_after, lost = [], defaultdict(int), []
     seen = set()
     for t in transfers.itertuples(index=False):
         if t.player_id != t.player_id or t.from_team_id != t.from_team_id or t.to_team_id != t.to_team_id:
@@ -119,6 +121,7 @@ def build() -> dict:
         after = rated.get((pid, year))
         if not after or after[0] != b:
             no_after[move] += 1
+            lost.append({"player_id": pid, "year": year, "from": a, "to": b, "move": move, "group": before[1], "before": before[2]})
             continue
         seen.add((pid, year))
         exp = stay.get((year, level[(a, year - 1)], before[1], band(before[2])))
@@ -183,13 +186,71 @@ def build() -> dict:
         "g5p4_by_year": by_year,
         "programs": programs,
         "min_program_moves": MIN_PROGRAM_MOVES,
+        "_rows": rows,
+        "_lost": lost,
+        "_stay": stay,
+        "_level": level,
     }
+
+
+def outcomes(out: dict) -> dict:
+    """portal_outcomes.json: by portal year, every scored transfer [player_id, name, group, from, to, move, before, after, expected,
+    residual, y2_residual] and every one with no rating at the new school [player_id, name, group, from, to, move, before]. `expected`
+    is his prior rating plus the mean change of matched stayers, so residual = after - expected."""
+    names = {int(r.id): r.name for r in read_raw("players")[["id", "name"]].itertuples(index=False)}
+    by_year: dict = defaultdict(lambda: {"scored": [], "lost": []})
+    for r in out["_rows"]:
+        by_year[r["year"]]["scored"].append([r["player_id"], names.get(r["player_id"]), r["group"], r["from"], r["to"], r["move"], _r(r["before"], 1),
+                                             _r(r["after"], 1), _r(r["after"] - r["residual"], 1), _r(r["residual"], 1), _r(r["y2_residual"], 1)])
+    for r in out["_lost"]:
+        by_year[r["year"]]["lost"].append([r["player_id"], names.get(r["player_id"]), r["group"], r["from"], r["to"], r["move"], _r(r["before"], 1)])
+    for cell in by_year.values():
+        cell["scored"].sort(key=lambda x: -x[9])
+        cell["lost"].sort(key=lambda x: -x[6])
+    rows = out["_rows"]
+    # The checks the page quotes (root CLAUDE.md §1.3 and §1.2): does "expected" beat carrying the old rating forward, and does a big
+    # result carry into the next season at the new school, against the same pairing shuffled 500 times.
+    pairs = [(r["residual"], r["y2_residual"]) for r in rows if r["y2_residual"] is not None]
+    rng = random.Random(7)
+    ys = [b for _, b in pairs]
+    shuffled = []
+    for _ in range(500):
+        rng.shuffle(ys)
+        shuffled.append(_corr([a for a, _ in pairs], ys))
+    shuffled.sort()
+    big = lambda sel: {"n": len(sel), "next": _r(_mean([r["y2_residual"] for r in sel]))}
+    checks = {
+        "mae_expected": _r(_mean([abs(r["residual"]) for r in rows])), "mae_carry_forward": _r(_mean([abs(r["change"]) for r in rows])),
+        "y2_pairs": len(pairs), "y2_corr": _r(_corr([a for a, _ in pairs], [b for _, b in pairs]), 3),
+        "y2_corr_placebo": [_r(shuffled[25], 3), _r(shuffled[474], 3)],
+        "beat_12": big([r for r in rows if r["residual"] >= 12 and r["y2_residual"] is not None]),
+        "short_12": big([r for r in rows if r["residual"] <= -12 and r["y2_residual"] is not None]),
+    }
+    return {"generated": out["generated"], "band": BAND, "years": {str(y): by_year[y] for y in sorted(by_year)},
+            "residual_sd": _r(population_stats([r["residual"] for r in rows])[1]), "checks": checks}
+
+
+def _corr(a: list, b: list) -> float | None:
+    """Pearson correlation, or None with fewer than three pairs or no spread."""
+    n = len(a)
+    if n < 3:
+        return None
+    ma, mb = sum(a) / n, sum(b) / n
+    sa = sum((x - ma) ** 2 for x in a) ** 0.5
+    sb = sum((y - mb) ** 2 for y in b) ** 0.5
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (sa * sb) if sa and sb else None
 
 
 def main() -> None:
     """Builds the export and prints the numbers the finding quotes."""
     out = build()
+    oc = outcomes(out)
+    for k in ("_rows", "_lost", "_stay", "_level"):
+        out.pop(k)
     write_json(OUTPUT_PATH, out)
+    write_json(APP_DATA / "portal_outcomes.json", oc)
+    print(f"checks: {oc['checks']}")
+    print(f"portal_outcomes.json: " + ", ".join(f"{y} {len(c['scored'])} scored + {len(c['lost'])} with no rating after" for y, c in oc["years"].items()))
     print(f"{out['n']} transfers scored, {out['seasons']}")
     for m in out["by_move"]:
         print(f"  {m['move']}: n={m['n']} before {m['before']} after {m['after']} change {m['change']} residual {m['residual']} | year 2 n={m['n_y2']} residual {m['y2_residual']} | no rating after {m['no_after']}")

@@ -480,3 +480,15 @@ reading moves.
 | Infer departures from class year (seniors and fifth-years leave) | Rejected | Rosters 2023-26: 42.8% of fifth-years and 63.9% of fourth-years were on an FBS roster the next season |
 | Link a portal name against every 2026 roster | Rejected | Common names repeat across rosters; a wrong link carries another player's rating |
 | Link against the origin school's 2026 roster only, exact then difflib 0.86, ambiguous not guessed (shipped) | Shipped | 1,818 of 1,873 FBS entrants linked (97.1%); 7 of 7 close links and 941 of 941 FCS origins correct by hand |
+| Link a name held twice on one roster when both rows share a position group: the row with the 2026 games, then the one with a history (v4.46) | Shipped | 6 of 7 ambiguous entries linked, read by hand; the games sat on the newer id in 3 of 5, so "prefer the returning id" was rejected |
+
+## v4.46 - extras, the map and Portal Results (mirrors METHODS `team-game-extras`, `portal-results`)
+
+| Option | Status | Measurement |
+|---|---|---|
+| Hometown dots on a drawn US map | Rejected | Hometowns are city and state names without coordinates; the state tile map shows what the data supports |
+| Shade a state's mean over every rated player | Rejected | North Dakota's 5 rated players topped the 2025 map at 72; 20 rated is the floor |
+| A page per data source (Lines, Weather, Draft) | Rejected | Each answers a question asked on an existing screen; a page each would add back hand-offs v4.45 removed |
+| Judge a portal mover against carry-forward | Rejected | MAE 10.55 against 9.63 for the stayer-matched expectation |
+| Player files slim as one object per row | Rejected | 2026: 8.9 MB; by column (field names once) 3.0 MB, rebuilt into objects in the loader |
+

@@ -22,6 +22,7 @@ Exports (season-agnostic):
 
 Exports (per season):
   players_{season}.json     — rated players (ratings, SHAP, recruiting, team, stats)
+  players_slim_{season}.json — the same rows cut to utils.store.PLAYERS_SLIM_FIELDS, for the list screens (v4.46)
   rosters/{season}/{team_id}.json — one team's roster (v4.44; was rosters_{season}.json, {team_id: [...]})
   schedules_{season}.json   — games by team           {team_id: [...]}
   transfers_{season}.json   — portal moves by team    {team_id: [...]}
@@ -47,7 +48,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_rosters, write_app_team_ratings
+from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_players_slim, write_app_rosters, write_app_team_ratings
 from utils.seasons import CURRENT_SEASON as SEASONS_CURRENT
 from utils.class_year import attach_class_year
 from utils.stat_agg import META_KEYS, aggregate_game_stats, has_box_score, parse_stat_data as _parse_stat_data
@@ -485,6 +486,7 @@ def export_players(T: dict, output_dir: Path, season: int) -> None:
 
     players.sort(key=lambda p: p["overall_rating"] or 0, reverse=True)
     write_json(output_dir / f"players_{season}.json", players)
+    write_app_players_slim(season, players, output_dir)   # v4.46: the list screens' cut of the same rows
 
 
 # ---------------------------------------------------------------------------
@@ -1236,6 +1238,13 @@ def export_team_history(T: dict, output_dir: Path) -> None:
 
     if tr.empty:
         return
+    # One row per team-season (v4.46). The computed file holds an earned and a projected row for a projected season, and this
+    # export took both: 138 of 139 teams listed 2026 twice. Same rule as export_team_ratings: a projected season keeps its projected
+    # row, every other season its earned one.
+    if "engine" in tr.columns:
+        proj = [int(x) for x in tr["season"].dropna().unique() if is_projected_season(T, int(x))]
+        eng = tr["engine"].fillna("edge")
+        tr = tr[(tr["season"].isin(proj) & (eng == "projected")) | (~tr["season"].isin(proj) & (eng != "projected"))]
 
     # Compute W/L from games
     wins_by: dict = defaultdict(lambda: defaultdict(int))
@@ -1373,7 +1382,7 @@ def export_manifest(T: dict, output_dir: Path) -> None:
     first_season=2026, which would have told the frontend that eighteen seasons
     of data did not exist.
     """
-    seasons = sorted(int(p.stem.split("_")[-1]) for p in output_dir.glob("players_*.json"))
+    seasons = sorted(int(p.stem.split("_")[-1]) for p in output_dir.glob("players_[0-9]*.json"))
     if not seasons:
         seasons = list(ALL_SEASONS)
     projected = sorted(s for s in seasons if is_projected_season(T, s))

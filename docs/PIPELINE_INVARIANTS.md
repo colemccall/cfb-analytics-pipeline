@@ -262,6 +262,18 @@ the same player of ours. Script 03 has its own transfer-specific variant requiri
 12 --season {projected} → re-export, so the site gets 15/16's output
 ```
 
+After the chain, the scripts that read its exports (none writes a rating):
+
+```text
+24 → portal level change + portal_outcomes.json (needs 07; reads the app's team_history.json)
+28 → the 2027 offseason file (reads the app's 2026 rosters; --offline: no download, newest frozen portal day)
+29 → extras: polls, lines, weather, coaches, team marks, draft, WEPA/success, home-state maps (v4.46; reads raw tables,
+     the app's schedules and roster files, so run it after 12)
+```
+
+Script 12 also writes `players_slim_{season}.json` beside each `players_{season}.json` (v4.46,
+`utils.store.write_app_players_slim`), so the list screens' cut cannot fall behind the full file.
+
 Scripts 13–15 write straight into the frontend's `data/`. Run 12 first on a full refresh, and
 again at the end: 15, 16 and the projected team ratings all land after the first export.
 

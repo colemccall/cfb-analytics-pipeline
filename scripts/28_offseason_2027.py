@@ -29,6 +29,8 @@ rule as the weekly snapshots, so the pool can be replayed as it stood on any day
 Output: cfb-analytics-app/data/offseason_2027.json
 
     python scripts/28_offseason_2027.py
+    python scripts/28_offseason_2027.py --offline   # v4.46: no download; rebuild from the newest frozen portal day, keeping the
+                                                   # class already in offseason_2027.json (for a change to the linking or the rosters)
 """
 
 from __future__ import annotations
@@ -71,10 +73,14 @@ def norm_name(name: str | None) -> str:
 
 
 def link_entry(name: str, roster: list[dict]) -> tuple[dict | None, str]:
-    """The roster row a portal name belongs to, and how it was found ("exact", "close"), or (None, "none").
+    """The roster row a portal name belongs to, and how it was found ("exact", "duplicate", "close"), or (None, "none").
 
-    An exact name shared by two roster rows is not guessed ("ambiguous"); a close match must be the single best above
-    LINK_CUTOFF.
+    An exact name shared by two roster rows is not guessed ("ambiguous") unless the rows look like one player held twice
+    (v4.46): the same position group (ATH matches any), which is how all 7 of the 2026-12-29 cases look, a returning id beside a
+    new freshman id. Then the row with the most 2026 games is linked, and on a tie in games the only one with a recruiting or
+    rating history (stars, rating_prev); still tied stays "ambiguous". The 2026 games sit on the newer id as often as the older
+    (Zion Jones at Nevada, Marcel Williams at Akron), so "prefer the returning id" would have linked the empty row. The other
+    rows' ids are returned by also_ids() so every copy counts as gone. A close match must be the single best above LINK_CUTOFF.
     """
     if not roster:
         return None, "none"
@@ -83,6 +89,12 @@ def link_entry(name: str, roster: list[dict]) -> tuple[dict | None, str]:
     if len(exact) == 1:
         return exact[0], "exact"
     if len(exact) > 1:
+        groups = {p.get("position_group") for p in exact} - {"ATH", None}
+        if len(groups) <= 1:
+            key = lambda p: (p.get("live_games") or 0, p.get("stars") is not None or p.get("rating_prev") is not None)
+            ranked = sorted(exact, key=key, reverse=True)
+            if key(ranked[0]) != key(ranked[1]):
+                return ranked[0], "duplicate"
         return None, "ambiguous"
     names = {norm_name(p.get("name")): p for p in roster}
     close = difflib.get_close_matches(target, list(names), n=2, cutoff=LINK_CUTOFF)
@@ -90,6 +102,12 @@ def link_entry(name: str, roster: list[dict]) -> tuple[dict | None, str]:
                            > difflib.SequenceMatcher(None, target, close[1]).ratio()):
         return names[close[0]], "close"
     return None, "none"
+
+
+def also_ids(row: dict, name: str, roster: list[dict]) -> list:
+    """The other roster ids under the same name as a "duplicate" link: the copies of one player the roster holds twice."""
+    target = norm_name(name)
+    return [p["player_id"] for p in roster if p is not row and norm_name(p.get("name")) == target]
 
 
 def return_rates(rosters_by_season: dict[int, dict]) -> dict:
@@ -172,6 +190,7 @@ def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[li
             "to_team_id": to_id, "to_school": e.get("destination"),
             "portal_date": (e.get("transferDate") or "")[:10] or None, "eligibility": e.get("eligibility"),
             "stars": e.get("stars"), "player_id": row["player_id"] if row else None,
+            **({"also_ids": also_ids(row, name, rosters.get(str(from_id), []))} if kind == "duplicate" else {}),
             "position_group": row.get("position_group") if row else None, "class_year": row.get("class_year") if row else None,
             "rating_2026": rating, "rating_basis": basis, "games_2026": row.get("live_games") if row else None,
         })
@@ -211,14 +230,22 @@ def freeze_snapshot(rows: list[dict], day: str, snap_dir: Path = SNAP_DIR) -> bo
 
 def main():
     """Fetches the 2027 portal and class, freezes today's portal rows, links them to 2026 rosters, writes offseason_2027.json."""
-    load_dotenv()
-    from utils.api_client import load_api_key, fetch_transfer_portal, fetch_recruiting
-    key = load_api_key()
-    entries = fetch_transfer_portal(key, CYCLE)
-    recruits = fetch_recruiting(key, CYCLE)
     now = datetime.now(timezone.utc)
-    froze = freeze_snapshot(entries, now.strftime("%Y-%m-%d"))
-    print(f"  portal {CYCLE}: {len(entries):,} entries ({'frozen' if froze else 'day already frozen'}); class: {len(recruits):,} recruits")
+    offline = "--offline" in sys.argv
+    if offline:
+        snap = sorted(SNAP_DIR.glob("*.json"))[-1]
+        doc = json.loads(snap.read_text(encoding="utf-8"))
+        entries = doc.get("rows", doc) if isinstance(doc, dict) else doc
+        prev = json.loads((APP_DATA / f"offseason_{CYCLE}.json").read_text(encoding="utf-8"))
+        print(f"  offline: portal {CYCLE} from {snap.name}, {len(entries):,} entries; class kept from the current file")
+    else:
+        load_dotenv()
+        from utils.api_client import load_api_key, fetch_transfer_portal, fetch_recruiting
+        key = load_api_key()
+        entries = fetch_transfer_portal(key, CYCLE)
+        recruits = fetch_recruiting(key, CYCLE)
+        froze = freeze_snapshot(entries, now.strftime("%Y-%m-%d"))
+        print(f"  portal {CYCLE}: {len(entries):,} entries ({'frozen' if froze else 'day already frozen'}); class: {len(recruits):,} recruits")
 
     teams = json.loads((APP_DATA / "teams.json").read_text(encoding="utf-8"))
     team_id_of = {t["school"]: t["id"] for t in teams}
@@ -228,7 +255,7 @@ def main():
     rosters = rosters_by_season[ROSTER_SEASON]
 
     pool, how = build_pool(entries, rosters, team_id_of)
-    klass = build_class(recruits, team_id_of)
+    klass = prev["class"] if offline else build_class(recruits, team_id_of)
     by_team = build_teams(pool, rosters, klass, [t["id"] for t in teams])
     months = Counter((p["portal_date"] or "")[:7] or "undated" for p in pool)
     fbs = [p for p in pool if p["from_team_id"] is not None]

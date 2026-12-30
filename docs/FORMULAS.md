@@ -844,7 +844,8 @@ Mirrors METHODS `offseason-2027`.
 ```
 origin      = the portal entry's origin school -> FBS team_id, else "fcs" (not matched)
 link        = origin team's 2026 roster only, folded names: one exact -> linked; else difflib cutoff 0.86, one candidate -> "close";
-              two or more rows with the name -> "ambiguous" (not linked); none -> "none"
+              two or more rows with the name -> (v4.46) same position group (ATH any): the row with most 2026 games, then the only
+              one with stars or rating_prev ("duplicate"; other ids in also_ids); else "ambiguous" (not linked); none -> "none"
 rating_2026 = live_rating if live_status == "rated" else null   (never a projection)
 class rank  = mean composite of the best 15 committed 2027 recruits; under 15 -> unranked
 return_rate(year y) = share of class-year-y players on one roster found on any FBS roster the next season, 2023-24 to 2025-26
@@ -853,3 +854,33 @@ return_rate(year y) = share of class-year-y players on one roster found on any F
 scripts/28_offseason_2027.py -> cfb-analytics-app/data/offseason_2027.json; raw portal rows frozen daily to data/raw/portal_2027/{date}.json.
 2026-12-29: 2,814 entries, 1,873 from FBS schools, 1,818 linked (97.1%), 1,098 rated in 2026, 4 committed; 2,820 class commits to FBS schools, 87 classes ranked.
 Shown (v4.45) as the 2027 step of the season stepper: Recruiting › Portal, Classes and Prospects, a team's Overview (its outlook) and Roster (Dynasty), and the landing page; the screens list and count the file's rows and compute nothing of their own. The Roster's "back" is the 2026 roster minus the team's portal entries; the 7 entries left unlinked as ambiguous (a name held twice on one roster) are matched there by name, which drops both rows.
+
+## v4.46 - polls, lines, weather, coaches, the draft, WEPA and the home-state map
+
+Mirrors METHODS `team-game-extras`. None of it enters a rating.
+
+```
+line (a team's side) = home_spread from the first provider present: consensus, ESPN Bet, DraftKings, Bovada, William Hill (NJ),
+                       teamrankings, numberfire; negated for the away team. covered = margin + line > 0; push at 0
+coach     = CFBD head coach for (team, season); season_n = seasons at the school through this one; record there through this season
+AP final  = last AP poll of the season (postseason if present); best = highest rank that season
+returning = CFBD percent of last season's PPA and usage returning, as is
+draft     = every pick 2008-2026; a team's History counts picks in year season+1
+map       = per home state from the roster files: players, rated mean (shaded only over 20+ rated), 90+, 4-5 star, best 8
+```
+
+scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.json, draft.json, player_extras/{season}.json, maps/{season}.json.
+Lines 2013-2025 about 830-944 games a season (2020: 567), 2026: 53; weather none for 2026; 4,010 of 4,858 picks linked to a player.
+
+## v4.46 - Portal Results
+
+Mirrors METHODS `portal-results`.
+
+```
+expected = before + mean change of stayers (same season, level, position group, 5-point band of before; 5+ stayers)
+result   = after - expected; a mover with no rating at the new school is listed, not judged
+```
+
+scripts/24_portal_level_change.py -> data/portal_outcomes.json. 2021-2025: 3,354 judged, 479 with no rating after.
+MAE 9.63 against 10.55 for carry-forward. Result vs next season's residual: r = -0.151 (shuffled 500x: -0.058 to 0.051);
+beat by 12+ (169): next season -1.08; fell 12+ short (120): +1.80.

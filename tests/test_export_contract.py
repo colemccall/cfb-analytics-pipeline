@@ -611,7 +611,10 @@ class TestClassYear:
         offenders = []
         for path in sorted(APP_DATA.glob("players_*.json")):
             rows = _load(path.name)
-            if rows and isinstance(rows[0], dict) and "year" in rows[0]:
+            if isinstance(rows, dict):          # v4.46: players_slim_{season}.json is stored by column
+                if "year" in rows.get("fields", []):
+                    offenders.append(path.name)
+            elif rows and isinstance(rows[0], dict) and "year" in rows[0]:
                 offenders.append(path.name)
         for name in ("rosters_2025.json", "top_players.json"):
             p = APP_DATA / ("rosters/2025" if name.startswith("rosters_") else name)
@@ -937,3 +940,34 @@ class TestPerScreenFiles:
 def _load_raw(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+class TestV446DeepData:
+    """v4.46: team history lists a season once, the slim player files are the full ones cut, and the extras join to the app's ids."""
+
+    def test_team_history_lists_each_season_once(self):
+        dup = [(tid, s) for tid, rows in _load("team_history.json").items()
+               for s, n in Counter(r["season"] for r in rows).items() if n > 1]
+        assert not dup, f"{len(dup)} team-seasons listed twice (the engine filter, v4.46): {dup[:5]}"
+
+    @pytest.mark.parametrize("season", [2016, 2025, 2026])
+    def test_slim_players_are_the_full_rows_cut(self, season):
+        full = _load(f"players_{season}.json")
+        slim = _load(f"players_slim_{season}.json")
+        rows = [{k: v for k, v in zip(slim["fields"], r) if v != "~"} for r in slim["rows"]]
+        assert len(rows) == len(full), f"{len(rows)} slim rows against {len(full)} full"
+        bad = [(f.get("id"), k) for f, s in zip(full, rows) for k in s if f.get(k) != s[k]]
+        bad += [(f.get("id"), "live_status") for f, s in zip(full, rows) if ("live_status" in f) != ("live_status" in s)]
+        assert not bad, f"{len(bad)} slim cells differ from the full file: {bad[:5]}"
+
+    def test_extras_games_are_games_in_the_schedule(self):
+        for season in (2016, 2025):
+            games = {str(g["game_id"]) for gs in _load(f"schedules_{season}.json").values() for g in gs}
+            extra = set(_load(f"team_extras/{season}.json")["games"])
+            assert extra and extra <= games, f"{season}: {len(extra - games)} extras games not in the schedule"
+
+    def test_portal_outcomes_residual_is_after_minus_expected(self):
+        doc = _load("portal_outcomes.json")
+        rows = [r for y in doc["years"].values() for r in y["scored"]]
+        off = [r for r in rows if abs((r[7] - r[8]) - r[9]) > 0.11]
+        assert rows and not off, f"{len(off)} rows where result != after - expected: {off[:3]}"

@@ -41,6 +41,20 @@ class TestLinking:
     def test_two_players_with_the_name_are_not_guessed(self):
         assert o28.link_entry("Nick Brown", self.ROSTER) == (None, "ambiguous")
 
+    def test_one_player_held_twice_links_the_row_with_the_games(self):
+        roster = [p(88495, "Zion Jones", position_group="DB", stars=3), p(1131972, "Zion Jones", position_group="DB", live_games=10)]
+        row, how = o28.link_entry("Zion Jones", roster)
+        assert (row["player_id"], how) == (1131972, "duplicate")
+        assert o28.also_ids(row, "Zion Jones", roster) == [88495]
+
+    def test_one_player_held_twice_without_games_links_the_one_with_a_history(self):
+        roster = [p(103643, "Bull Mitchell", position_group="WR", stars=3), p(1129529, "Bull Mitchell", position_group="WR")]
+        assert o28.link_entry("Bull Mitchell", roster)[0]["player_id"] == 103643
+
+    def test_two_players_at_different_positions_are_not_merged(self):
+        roster = [p(1, "Chris Smith", position_group="QB", live_games=9), p(2, "Chris Smith", position_group="DL")]
+        assert o28.link_entry("Chris Smith", roster) == (None, "ambiguous")
+
     def test_a_name_not_on_the_roster_stays_unlinked(self):
         assert o28.link_entry("Somebody Else", self.ROSTER) == (None, "none")
 
