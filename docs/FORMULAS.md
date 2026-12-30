@@ -960,3 +960,15 @@ order     = 2027 projection if any, else live 2026 rating, best first; then the 
 
 The fifth-year rule is the owner's assumption: 42.8% of fifth-years, 23.1% of sixth-years and 63.9% of fourth-years were on some roster
 the next season (2016-2025). Script 28 writes each team's projections to the app's data/projections_2027/{team_id}.json.
+
+
+## v4.57 - conference strength for every season (mirrors METHODS `conference-strength`)
+
+```
+members(season) = teams conf_lookup places, limited to team_records.json classification == "fbs" that season; Independents excluded
+history         = each season's "today" row -> conference_history.json; Pac-10 continues Pac-12, Big East continues American Athletic
+rating (past)   = mean of members' team_ratings/{season}.json overall_rating
+```
+
+Each season is measured against that season's average FBS team, so the year-by-year order is relative to its era. Conference ranked #1
+2008-2026: SEC 12, Big 12 4, Pac-12 2, Big Ten 1. 2020's median 80% range is 13.4 points wide against 4.9 in the other seasons.

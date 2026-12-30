@@ -529,3 +529,12 @@ reading moves.
 | Remove fourth-years too | rejected | 63.9% of fourth-years were on a roster the next season |
 | Keep everyone not in the portal | rejected | Leaves every player out of eligibility on the chart; the owner asked for fifth-years removed |
 | Place recruits among rated players by a grade-to-rating map | rejected | No measured map ships; recruits follow every rated player |
+
+
+## v4.57 - conferences across seasons (mirrors METHODS `conference-strength`)
+
+| Option | Status | Why |
+|---|---|---|
+| Drop Independents from the solve too | rejected | Their games link several conferences (Notre Dame plays the ACC, Big Ten and others) |
+| Plot teams at their strength instead of national rank | rejected | The question is about the top 10 and top 30, which are ranks; the rank matches Rankings |
+| One coloured line per conference over time | rejected | Ten or eleven hues cannot be told apart; one conference in the accent over grey context |

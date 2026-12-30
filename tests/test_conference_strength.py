@@ -95,3 +95,45 @@ class TestExport:
         bt = doc["backtest"]
         assert bt["games"] > 100 and bt["coin"] == 0.25
         assert {"conference_gap_alone", "team_gap_alone", "team_and_conference_gap"} <= set(bt)
+
+
+def test_independents_are_solved_but_never_a_conference():
+    """v4.57 (owner: "Independents aren't a conference"): members_of drops them, so they are never ranked or averaged."""
+    conf = {1: "SEC", 2: "SEC", 3: "FBS Independents", 4: "FBS Independents"}
+    m = c27.members_of(conf.get, [1, 2, 3, 4])
+    assert m == {"SEC": [1, 2]}
+
+
+def test_members_are_only_that_seasons_fbs_teams():
+    """v4.57: a team that moved up later does not carry its FCS league into the years before it."""
+    conf = {1: "SEC", 2: "SEC", 5: "Big South", 6: "Big South"}
+    assert c27.members_of(conf.get, [1, 2, 5, 6], fbs={1, 2}) == {"SEC": [1, 2]}
+    assert c27.members_of(conf.get, [1, 2, 5, 6], fbs=None)["Big South"] == [5, 6]
+
+
+def test_history_holds_each_season_and_continues_a_renamed_league(tmp_path):
+    """v4.57: conference_history.json from the season files; Pac-10 continues the Pac-12 row with its own name per cell."""
+    def season_file(season, rows):
+        doc = {"season": season, "current": {"conferences": [
+            {"conference": c, "rank": i + 1, "strength": s, "p10": s - 2, "p90": s + 2, "rating": 70.0, "teams": 10} for i, (c, s) in enumerate(rows)]}}
+        (tmp_path / f"conference_strength_{season}.json").write_text(json.dumps(doc), encoding="utf-8")
+    season_file(2010, [("SEC", 12.0), ("Pac-10", 9.0)])
+    season_file(2011, [("Pac-12", 10.0), ("SEC", 8.0)])
+    h = c27.write_history(tmp_path)
+    assert h["seasons"] == [2010, 2011]
+    F = {f: i for i, f in enumerate(h["fields"])}
+    pac = h["conferences"]["Pac-12"]
+    assert [r[F["season"]] for r in pac] == [2010, 2011] and [r[F["name"]] for r in pac] == ["Pac-10", "Pac-12"]
+    assert [r[F["rank"]] for r in h["conferences"]["SEC"]] == [1, 2]
+    assert "Pac-10" not in h["conferences"]
+
+
+def test_every_season_file_on_disk_has_no_independents_and_the_history_matches_it():
+    files = sorted(APP_DATA.glob("conference_strength_*.json"))
+    if not files:
+        pytest.skip("no conference files built")
+    h = json.loads((APP_DATA / "conference_history.json").read_text(encoding="utf-8"))
+    assert h["seasons"] == sorted(int(f.stem.rsplit("_", 1)[1]) for f in files)
+    for f in files:
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        assert all(r["conference"] not in c27.INDEPENDENTS for r in doc["current"]["conferences"]), f.name

@@ -17,7 +17,11 @@ Records, from scored games between members and teams outside the conference, bot
 Backtest (finished seasons 2016-2025): does the end-of-regular-season strength gap between two conferences pick the winner of a bowl
 between them, and does it add anything once the two teams' own strengths are known? Written beside the numbers either way.
 
-Output: cfb-analytics-app/data/conference_strength_{season}.json
+Independents (v4.57, owner 2026-12-30: "Independents aren't a conference") play in the solve, so every game still counts, but are not
+ranked, listed or averaged as a conference.
+
+Output: cfb-analytics-app/data/conference_strength_{season}.json, and conference_history.json rebuilt from every season's file on disk
+(each season's final order, for the year-by-year view). The backtest is written only into the latest season's file.
 
     python scripts/27_conference_strength.py [--season 2026]
 """
@@ -46,6 +50,7 @@ APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
 BOOT = 200
 SEED = 20261227
 BACKTEST = range(2016, 2026)
+INDEPENDENTS = {"FBS Independents"}     # v4.57: not a conference: solved, never ranked
 
 
 def _load(name: str) -> pd.DataFrame:
@@ -137,12 +142,25 @@ def bootstrap(games: list[dict], conf_of, team_ids, members: dict, draws: int = 
     return {c: (float(np.percentile(v, 10)), float(np.percentile(v, 90))) for c, v in acc.items() if v}
 
 
-def members_of(conf_of, team_ids) -> dict:
-    """{conference: [team ids]} for the FBS teams the season's conference lookup places."""
+def fbs_in(season: int) -> set | None:
+    """v4.57: the team ids CFBD classes as FBS in `season` (team_records.json), or None when the season has no records. Without it a
+    team that moved up later (Liberty, James Madison) carries its FCS league into the years before (Big South, CAA in 2015)."""
+    path = ROOT / "data" / "raw" / "team_records.json"
+    if not path.exists():
+        return None
+    ids = {int(r["team_id"]) for r in json.loads(path.read_text(encoding="utf-8"))
+           if r.get("season") == season and r.get("classification") == "fbs" and r.get("team_id") is not None}
+    return ids or None
+
+
+def members_of(conf_of, team_ids, fbs: set | None = None) -> dict:
+    """{conference: [team ids]} for the FBS teams the season's conference lookup places (only `fbs` ids when given)."""
     out = {}
     for t in team_ids:
+        if fbs is not None and t not in fbs:
+            continue
         c = conf_of(t)
-        if c:
+        if c and c not in INDEPENDENTS:
             out.setdefault(c, []).append(t)
     return out
 
@@ -190,6 +208,29 @@ def backtest(games_all: pd.DataFrame, teams: pd.DataFrame, names: dict) -> dict:
     return out
 
 
+HISTORY_FIELDS = ["season", "rank", "strength", "p10", "p90", "rating", "teams", "name"]
+# A conference's row in the year-by-year view: a renamed league continues its predecessor's row; the season's own name is kept per cell.
+LINEAGE = {"Pac-10": "Pac-12", "Big East": "American Athletic"}
+
+
+def write_history(app_data: Path = APP_DATA) -> dict:
+    """conference_history.json: every season's final order from the conference_strength_{season}.json files on disk.
+    {seasons, fields, conferences: {row name: [[season, rank, strength, p10, p90, rating, teams, name that season], ...]}}."""
+    seasons, rows = [], {}
+    for f in sorted(Path(app_data).glob("conference_strength_*.json")):
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        seasons.append(doc["season"])
+        for r in doc["current"]["conferences"]:
+            key = LINEAGE.get(r["conference"], r["conference"])
+            rows.setdefault(key, []).append([doc["season"], r["rank"], r["strength"], r.get("p10"), r.get("p90"), r.get("rating"),
+                                             r["teams"], r["conference"]])
+    doc = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "seasons": sorted(seasons),
+           "fields": HISTORY_FIELDS, "lineage": LINEAGE,
+           "conferences": {k: sorted(v) for k, v in rows.items()}}
+    (Path(app_data) / "conference_history.json").write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    return doc
+
+
 def main() -> None:
     """Every completed week of the season and today: strength, rating, records; today's interval; the backtest."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -203,7 +244,9 @@ def main() -> None:
     team_ids = [int(t) for t in teams["id"]]
     names = dict(zip(teams["id"].astype(int), teams["school"]))
     conf_of = conf_lookup(ROOT / "data", season, teams)
-    members = members_of(conf_of, team_ids)
+    fbs_ids = fbs_in(season)
+    members = members_of(conf_of, team_ids, fbs_ids)
+    print(f"  {sum(map(len, members.values()))} FBS members in {len(members)} conferences" + ("" if fbs_ids else " (no classification on file)"))
     power = power_teams(team_ids, conf_of, season, names)
 
     g = games_all[(games_all["season"] == season) & games_all["home_score"].notna() & games_all["away_score"].notna()]
@@ -219,7 +262,11 @@ def main() -> None:
     def head_at(week):
         """{team_id: team rating} after `week` from the weekly replay, or today's from the live file (week None)."""
         if week is None:
-            return {t["team_id"]: t["overall_rating"] for t in (live or {}).get("teams", []) if t.get("overall_rating") is not None}
+            if live:
+                return {t["team_id"]: t["overall_rating"] for t in live.get("teams", []) if t.get("overall_rating") is not None}
+            tr = APP_DATA / "team_ratings" / f"{season}.json"      # v4.57: a finished season's headline rating
+            rows = json.loads(tr.read_text(encoding="utf-8")) if tr.exists() else []
+            return {r["team_id"]: r["overall_rating"] for r in rows if r.get("overall_rating") is not None}
         if not weekly:
             return {}
         out = {}
@@ -262,8 +309,11 @@ def main() -> None:
     for r in current["conferences"]:
         lo, hi = ci.get(r["conference"], (None, None))
         r["p10"], r["p90"] = (round(lo, 2) if lo is not None else None), (round(hi, 2) if hi is not None else None)
-    print("  backtest ...", flush=True)
-    bt = backtest(games_all, teams, names)
+    latest = int(games_all.loc[games_all["home_score"].notna(), "season"].max())
+    bt = None
+    if season == latest:               # v4.57: once, in the latest season's file; a past season's file does not test itself
+        print("  backtest ...", flush=True)
+        bt = backtest(games_all, teams, names)
 
     doc = {"season": season, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "through_week": weeks[-1] if weeks else None, "postseason_games": post_n, "boot": args.boot,
@@ -278,6 +328,8 @@ def main() -> None:
               f"P4 {r['vs_p4'][0]}-{r['vs_p4'][1]}  G6 {r['vs_g6'][0]}-{r['vs_g6'][1]}  bowls {r['post'][0]}-{r['post'][1]}")
     print(f"  backtest: {bt}")
     print(f"wrote {out.name} ({out.stat().st_size / 1e3:.0f} KB)")
+    hist = write_history()
+    print(f"wrote conference_history.json ({len(hist['seasons'])} seasons)")
 
 
 if __name__ == "__main__":
