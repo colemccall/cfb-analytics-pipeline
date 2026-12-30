@@ -852,3 +852,4 @@ return_rate(year y) = share of class-year-y players on one roster found on any F
 
 scripts/28_offseason_2027.py -> cfb-analytics-app/data/offseason_2027.json; raw portal rows frozen daily to data/raw/portal_2027/{date}.json.
 2026-12-29: 2,814 entries, 1,873 from FBS schools, 1,818 linked (97.1%), 1,098 rated in 2026, 4 committed; 2,820 class commits to FBS schools, 87 classes ranked.
+Shown (v4.42) on Recruiting › 2027 Portal and 2027 Class, a team's 2027 Outlook (Dynasty) and the landing page; the screens list and count the file's rows and compute nothing of their own.
