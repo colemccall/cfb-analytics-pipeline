@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from utils.store import read_app_rosters  # v4.44: the app files are split per screen
 
 APP_DATA = Path(__file__).parent.parent.parent / "cfb-analytics-app" / "data"
 _spec = importlib.util.spec_from_file_location("headshots", Path(__file__).parent.parent / "scripts" / "19_harvest_headshots.py")
@@ -56,7 +57,7 @@ class TestExportedMapping:
         assert all(k.isdigit() and v.isdigit() for k, v in doc["players"].items())
 
     def test_every_mapped_player_is_on_a_2026_roster(self, doc):
-        on = {str(p["player_id"]) for v in json.loads((APP_DATA / "rosters_2026.json").read_text(encoding="utf-8")).values() for p in v}
+        on = {str(p["player_id"]) for v in read_app_rosters(2026, APP_DATA).values() for p in v}
         assert set(doc["players"]) <= on
 
     def test_no_photo_belongs_to_two_players(self, doc):
@@ -65,7 +66,7 @@ class TestExportedMapping:
 
     def test_most_rated_current_players_have_a_photo(self, doc):
         """The gate for showing photos: below 75% of the players the app rates, the card would be mostly blanks."""
-        rosters = json.loads((APP_DATA / "rosters_2026.json").read_text(encoding="utf-8"))
+        rosters = read_app_rosters(2026, APP_DATA)
         rated = [p for v in rosters.values() for p in v
                  if p.get("live_rating") is not None or p.get("overall_rating") is not None or p.get("rating_prev") is not None]
         share = sum(1 for p in rated if str(p["player_id"]) in doc["players"]) / len(rated)

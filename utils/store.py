@@ -147,3 +147,101 @@ def write_computed(table: str, df: pd.DataFrame) -> None:
         json.dump(rows, f, separators=(",", ":"), cls=_Encoder, allow_nan=False)
     size_kb = path.stat().st_size / 1024
     print(f"  Wrote data/computed/{table}.json ({len(rows)} rows, {size_kb:.1f} KB)")
+
+
+# ── The app's per-screen files (v4.44, docs/PLAN_2026-12_HUB_OVERHAUL.md phase 4) ─────────────────────────────────────────
+#
+# Three exports used to be one file each that every screen fetched whole: a team page downloaded the league's roster file
+# (11.1 MB for 2026) to draw one team, and every screen downloaded team_ratings.json (3.5 MB, all seasons) and the live file's
+# player list (1.8 MB) to draw a header. They are written here, and only here, as the pieces a screen asks for:
+#
+#   rosters/{season}/{team_id}.json   one team's roster, the rows rosters_{season}.json held under that team's key
+#   team_ratings/{season}.json        one season's rows of team_ratings.json
+#   live_{season}.json                the live file without "players"; live_players_{season}.json holds them
+#
+# The writers remove the whole file they replace, so the app can never read a stale copy beside a fresh one, and data/ does
+# not grow. Pipeline scripts and tests that read these files from the app's data/ use the readers below.
+
+APP_DATA_DIR = _ROOT.parent / "cfb-analytics-app" / "data"
+
+
+def write_app_rosters(season: int, rosters: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """Write one file per team under app_data/rosters/{season}/, drop teams no longer present, and remove the whole
+    rosters_{season}.json. Returns the number of team files written."""
+    from utils.json_utils import write_json
+    folder = Path(app_data) / "rosters" / str(season)
+    folder.mkdir(parents=True, exist_ok=True)
+    keep = {f"{k}.json" for k in rosters}
+    for old in folder.glob("*.json"):
+        if old.name not in keep:
+            old.unlink()
+    for team_key, rows in rosters.items():
+        write_json(folder / f"{team_key}.json", rows, silent=True)
+    (Path(app_data) / f"rosters_{season}.json").unlink(missing_ok=True)
+    print(f"  Wrote rosters/{season}/ ({len(rosters)} team files, {sum(len(v) for v in rosters.values()):,} players)")
+    return len(rosters)
+
+
+def read_app_rosters(season: int, app_data: Path = APP_DATA_DIR) -> dict | None:
+    """{team_key: [rows]} for a season, as rosters_{season}.json held it, or None when the season has no roster files."""
+    folder = Path(app_data) / "rosters" / str(season)
+    if not folder.is_dir():
+        return None
+    files = sorted(folder.glob("*.json"), key=lambda p: (not p.stem.isdigit(), int(p.stem) if p.stem.isdigit() else 0, p.stem))
+    return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in files}
+
+
+def write_app_team_ratings(rows: list, app_data: Path = APP_DATA_DIR) -> int:
+    """Write team_ratings/{season}.json for every season in `rows`, drop seasons no longer present, and remove the whole
+    team_ratings.json. Returns the number of season files written."""
+    from utils.json_utils import write_json
+    folder = Path(app_data) / "team_ratings"
+    folder.mkdir(parents=True, exist_ok=True)
+    by_season: dict = {}
+    for r in rows:
+        by_season.setdefault(int(r["season"]), []).append(r)
+    keep = {f"{s}.json" for s in by_season}
+    for old in folder.glob("*.json"):
+        if old.name not in keep:
+            old.unlink()
+    for season, part in by_season.items():
+        write_json(folder / f"{season}.json", part, silent=True)
+    (Path(app_data) / "team_ratings.json").unlink(missing_ok=True)
+    print(f"  Wrote team_ratings/ ({len(by_season)} season files, {len(rows):,} rows)")
+    return len(by_season)
+
+
+def read_app_team_ratings(app_data: Path = APP_DATA_DIR) -> list:
+    """Every row of every season, oldest season first, as team_ratings.json held them; [] when there are none."""
+    folder = Path(app_data) / "team_ratings"
+    if not folder.is_dir():
+        return []
+    out = []
+    for p in sorted(folder.glob("*.json"), key=lambda p: int(p.stem)):
+        out.extend(json.loads(p.read_text(encoding="utf-8")))
+    return out
+
+
+def write_app_live(doc: dict, app_data: Path = APP_DATA_DIR) -> None:
+    """Write a live season's file without its player list (live_{season}.json) and the list on its own
+    (live_players_{season}.json: season, through_week, generated_at, players). `doc` is not changed."""
+    season = doc["season"]
+    head = {k: v for k, v in doc.items() if k != "players"}
+    players = {"season": season, "through_week": doc.get("through_week"), "generated_at": doc.get("generated_at"),
+               "players": doc.get("players", [])}
+    Path(app_data).mkdir(parents=True, exist_ok=True)
+    for name, part in ((f"live_{season}.json", head), (f"live_players_{season}.json", players)):
+        (Path(app_data) / name).write_text(json.dumps(part, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+
+
+def read_app_live(season: int, app_data: Path = APP_DATA_DIR, *, players: bool = False) -> dict | None:
+    """A live season's file as the app reads it; with players=True the "players" list is put back from
+    live_players_{season}.json. None when the season has no live file."""
+    path = Path(app_data) / f"live_{season}.json"
+    if not path.exists():
+        return None
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if players:
+        extra = Path(app_data) / f"live_players_{season}.json"
+        doc["players"] = json.loads(extra.read_text(encoding="utf-8"))["players"] if extra.exists() else doc.get("players", [])
+    return doc

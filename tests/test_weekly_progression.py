@@ -15,6 +15,7 @@ APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
 
 from utils import api_client  # noqa: E402
 from utils.box_scores import fetch_season_rows, season_rows  # noqa: E402
+from utils.store import read_app_live  # v4.44: the app files are split per screen
 
 
 def _load_script(name: str, alias: str):
@@ -137,6 +138,8 @@ def _weekly(name):
     path = APP_DATA / name
     if not path.exists():
         pytest.skip(f"{name} not exported - run scripts/17b_weekly_progression.py")
+    if name.startswith("live_2"):              # v4.44: the app's live file keeps its players in live_players_{season}.json
+        return read_app_live(int(name[5:9]), APP_DATA, players=True)
     return json.loads(path.read_text(encoding="utf-8"))
 
 

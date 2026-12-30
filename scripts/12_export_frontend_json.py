@@ -15,14 +15,14 @@ an earned number.
 
 Exports (season-agnostic):
   teams.json                — all teams with conference, colors, logo
-  team_ratings.json         — team OVR + sub-score splits, all seasons
+  team_ratings/{season}.json — team OVR + sub-score splits, one file per season (v4.44)
   team_history.json         — year-by-year progression    {team_id: [{season,...}]}
   player_transfers.json     — portal moves keyed by player
   manifest.json             — seasons, last_played_season, projected_seasons
 
 Exports (per season):
   players_{season}.json     — rated players (ratings, SHAP, recruiting, team, stats)
-  rosters_{season}.json     — team rosters            {team_id: [...]}
+  rosters/{season}/{team_id}.json — one team's roster (v4.44; was rosters_{season}.json, {team_id: [...]})
   schedules_{season}.json   — games by team           {team_id: [...]}
   transfers_{season}.json   — portal moves by team    {team_id: [...]}
   ratings_by_position_{season}.json — top 50 per position group
@@ -47,7 +47,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR
+from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_rosters, write_app_team_ratings
 from utils.seasons import CURRENT_SEASON as SEASONS_CURRENT
 from utils.class_year import attach_class_year
 from utils.stat_agg import META_KEYS, aggregate_game_stats, has_box_score, parse_stat_data as _parse_stat_data
@@ -628,7 +628,7 @@ def export_team_ratings(T: dict, output_dir: Path, season: int) -> None:
             row["live_through_week"]   = lt.get("through_week")
         rows.append(row)
 
-    write_json(output_dir / "team_ratings.json", rows)
+    write_app_team_ratings(rows, output_dir)          # v4.44: one file per season, team_ratings/{season}.json
     print(f"  {len(rows)} team_ratings rows exported")
 
 
@@ -983,7 +983,7 @@ def export_rosters(T: dict, output_dir: Path, season: int) -> None:
     for tid in rosters:
         rosters[tid].sort(key=lambda p: p["overall_rating"] or 0, reverse=True)
 
-    write_json(output_dir / f"rosters_{season}.json", rosters)
+    write_app_rosters(season, rosters, output_dir)     # v4.44: one file per team, rosters/{season}/{team_id}.json
 
 
 # ---------------------------------------------------------------------------

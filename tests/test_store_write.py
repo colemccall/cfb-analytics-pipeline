@@ -99,3 +99,28 @@ class TestReadRatingsFiltersByEngine:
 
     def test_empty_file_is_safe(self, tmp_store):
         assert store.read_ratings("edge").empty
+
+
+def test_the_app_writers_split_and_the_readers_put_back_the_whole_file(tmp_path):
+    """v4.44: write_app_rosters / write_app_team_ratings / write_app_live replace a whole file with pieces, remove the whole file,
+    drop pieces that are no longer present, and the readers return exactly what the whole file held."""
+    from utils.store import (read_app_live, read_app_rosters, read_app_team_ratings,
+                             write_app_live, write_app_rosters, write_app_team_ratings)
+    (tmp_path / "rosters_2026.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "rosters" / "2026").mkdir(parents=True)
+    (tmp_path / "rosters" / "2026" / "999.json").write_text("[]", encoding="utf-8")       # a team no longer present
+    rosters = {"13": [{"player_id": 1, "x": float("nan")}], "2": [{"player_id": 2}]}
+    write_app_rosters(2026, rosters, tmp_path)
+    assert not (tmp_path / "rosters_2026.json").exists() and not (tmp_path / "rosters" / "2026" / "999.json").exists()
+    assert read_app_rosters(2026, tmp_path) == {"13": [{"player_id": 1, "x": None}], "2": [{"player_id": 2}]}
+    assert read_app_rosters(2025, tmp_path) is None
+    rows = [{"season": 2025, "team_id": 1}, {"season": 2026, "team_id": 1}, {"season": 2025, "team_id": 2}]
+    (tmp_path / "team_ratings.json").write_text("[]", encoding="utf-8")
+    write_app_team_ratings(rows, tmp_path)
+    assert not (tmp_path / "team_ratings.json").exists()
+    assert read_app_team_ratings(tmp_path) == [rows[0], rows[2], rows[1]]
+    doc = {"season": 2026, "through_week": 15, "generated_at": "t", "teams": [{"team_id": 1}], "players": [{"player_id": 5}]}
+    write_app_live(doc, tmp_path)
+    head = json.loads((tmp_path / "live_2026.json").read_text(encoding="utf-8"))
+    assert "players" not in head and head["teams"] == doc["teams"] and "players" in doc
+    assert read_app_live(2026, tmp_path, players=True) == doc

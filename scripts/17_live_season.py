@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT))
 
 from utils import opponent_strength as ostr  # noqa: E402
 from utils.results_rating import EARNED_FIELDS  # noqa: E402
-from utils.store import fill_shutouts  # noqa: E402
+from utils.store import fill_shutouts, write_app_live  # noqa: E402
 
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
 EARNED_BASES = ("production", "blended")
@@ -386,9 +386,9 @@ def main() -> None:
     by = {k: sum(1 for p in roster if p["status"] == k) for k in LIVE_STATUSES}
     print(f"roster statuses: {by}")
     text = json.dumps(export, separators=(",", ":"), ensure_ascii=False)
-    for dest in (ROOT / "data" / "computed", APP_DATA):
-        dest.mkdir(parents=True, exist_ok=True)
-        (dest / f"live_{args.season}.json").write_text(text, encoding="utf-8")
+    (ROOT / "data" / "computed").mkdir(parents=True, exist_ok=True)
+    (ROOT / "data" / "computed" / f"live_{args.season}.json").write_text(text, encoding="utf-8")
+    write_app_live(export, APP_DATA)          # v4.44: the app's copy is split, live_{season}.json + live_players_{season}.json
     print(f"\nwrote live_{args.season}.json: {len(export['teams'])} teams, {export['players_rated']:,} rated players "
           f"of {export['players_on_rosters']:,} on rosters ({len(text) / 1e6:.2f} MB)")
 

@@ -23,6 +23,7 @@ Writes (cfb-analytics-app/data/exports/v1): manifest.json, schema.json, teams.js
 import argparse
 import hashlib
 import json
+import re
 import math
 import sys
 from datetime import datetime, timezone
@@ -32,6 +33,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils import model_version  # noqa: E402
+from utils.store import read_app_live, read_app_rosters, read_app_team_ratings  # noqa: E402
 
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
 OUT = APP_DATA / "exports" / "v1"
@@ -124,6 +126,17 @@ ENUMS = {
 
 
 def _load(name: str):
+    """An app data file, parsed."""
+    # v4.44 (hub plan phase 4): the app's whole-league files are split into per-screen pieces (utils/store.py). The old names
+    # still read here, assembled from the pieces, so a check written against the whole file means the same thing.
+    m = re.fullmatch(r"rosters_(\d{4})\.json", name)
+    if m:
+        return read_app_rosters(int(m[1]), APP_DATA)
+    if name == "team_ratings.json":
+        return read_app_team_ratings(APP_DATA)
+    m = re.fullmatch(r"live_(\d{4})\.json", name)
+    if m:
+        return read_app_live(int(m[1]), APP_DATA, players=True)
     return json.loads((APP_DATA / name).read_text(encoding="utf-8"))
 
 

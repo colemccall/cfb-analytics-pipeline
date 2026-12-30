@@ -48,6 +48,7 @@ sys.path.insert(0, str(ROOT))
 from dotenv import load_dotenv  # noqa: E402
 
 from utils.json_utils import write_json  # noqa: E402
+from utils.store import read_app_rosters  # noqa: E402
 
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
 SNAP_DIR = ROOT / "data" / "raw" / "portal_2027"
@@ -221,8 +222,9 @@ def main():
 
     teams = json.loads((APP_DATA / "teams.json").read_text(encoding="utf-8"))
     team_id_of = {t["school"]: t["id"] for t in teams}
-    rosters_by_season = {y: json.loads((APP_DATA / f"rosters_{y}.json").read_text(encoding="utf-8"))
-                         for y in {s for pair in RETURN_SEASONS for s in pair} if (APP_DATA / f"rosters_{y}.json").exists()}
+    # v4.44: the app's rosters are one file per team (rosters/{season}/{team_id}.json); read_app_rosters assembles a season.
+    rosters_by_season = {y: r for y in {s for pair in RETURN_SEASONS for s in pair}
+                         if (r := read_app_rosters(y, APP_DATA)) is not None}
     rosters = rosters_by_season[ROSTER_SEASON]
 
     pool, how = build_pool(entries, rosters, team_id_of)

@@ -97,7 +97,8 @@ def test_ratings_are_on_the_published_scale_and_no_sentinel_fills_a_gap(players)
 
 
 def test_the_export_agrees_with_the_roster_file_it_was_built_from(players):
-    rosters = json.loads((OUT.parent.parent / f"rosters_{_read('manifest.json')['season']}.json").read_text(encoding="utf-8"))
+    from utils.store import read_app_rosters        # v4.44: rosters/{season}/{team_id}.json
+    rosters = read_app_rosters(_read('manifest.json')['season'], OUT.parent.parent)
     src = {int(r["player_id"]): r for t in rosters.values() for r in t}
     assert len(src) == len(players)
     for p in players[::97]:

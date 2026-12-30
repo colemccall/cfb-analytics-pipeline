@@ -78,9 +78,11 @@ def snapshot(season: int, week: int = SNAPSHOT_WEEK) -> pd.DataFrame:
 def prior_ratings(season: int) -> dict:
     """{team_id: last season's published team rating}: what the preseason knew. Empty when there is no earlier season."""
     p = ROOT / "data" / "computed" / "team_ratings.json"
-    if not p.exists():
-        p = ROOT.parent / "cfb-analytics-app" / "data" / "team_ratings.json"
-    rows = json.loads(p.read_text(encoding="utf-8"))
+    if p.exists():
+        rows = json.loads(p.read_text(encoding="utf-8"))
+    else:                                     # v4.44: the app's copy is one file per season
+        from utils.store import read_app_team_ratings
+        rows = read_app_team_ratings()
     rows = rows if isinstance(rows, list) else list(rows.values())
     return {int(r["team_id"]): r.get("overall_rating") for r in rows if r.get("season") == season - 1 and r.get("overall_rating") is not None}
 

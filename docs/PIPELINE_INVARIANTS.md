@@ -332,11 +332,18 @@ registries and their renderers, then the menu's frame and screens (`js/menu*.js`
 (the `MENU_SECTIONS` table in `js/menuChrome.js`). A new screen is a row there plus a `menuRouter.register` call.
 
 **Per-season files only.** The loader fetches `players_{season}.json`,
-`rosters_{season}.json`, `schedules_{season}.json`, `transfers_{season}.json`,
+`schedules_{season}.json`, `transfers_{season}.json`,
 `similar_players_{season}.json`, `team_stats_{season}.json`,
 `ratings_by_position_{season}.json`, plus the season-agnostic `teams.json`,
-`team_ratings.json`, `team_history.json`, `player_transfers.json`, and the research
+`team_history.json`, `player_transfers.json`, and the research
 outputs (`team_performance.json`, `recruiting_roi.json`, `trajectory.json`).
+
+**Per-screen pieces (v4.44, hub plan phase 4).** Three exports are written only as the piece a screen fetches:
+`rosters/{season}/{team_id}.json` (was `rosters_{season}.json`), `team_ratings/{season}.json` (was `team_ratings.json`),
+and the live file split into `live_{season}.json` (no `players`) and `live_players_{season}.json`. `utils/store.py`'s
+`write_app_*` functions are the only writers and remove the whole file they replace; `read_app_*` assemble the whole for
+any script or test. The pipeline's own `data/computed/live_{season}.json` stays whole (snapshots freeze it).
+`tests/test_export_contract.py::TestPerScreenFiles` fails if a whole file reappears beside its pieces.
 Bare `players.json` / `transfers.json` / `similar_players.json` were stale duplicates
 and have been deleted, as have `data/rosters.json` (57 MB) and `data/schedules.json`
 (14 MB). `tests/test_export_contract.py` fails if any of them reappears.

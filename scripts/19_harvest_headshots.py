@@ -43,7 +43,7 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_raw
+from utils.store import read_app_rosters, read_raw
 
 ROOT = Path(__file__).parent.parent
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
@@ -133,7 +133,7 @@ def main() -> None:
     ap.add_argument("--refresh", action="store_true", help="ask ESPN again instead of using the cache")
     args = ap.parse_args()
 
-    rosters = json.loads((APP_DATA / f"rosters_{SEASON}.json").read_text(encoding="utf-8"))
+    rosters = read_app_rosters(SEASON, APP_DATA) or {}          # v4.44: rosters/{season}/{team_id}.json
     teams_df = read_raw("teams")
     teams = [{"id": int(r.id), "school": r.school, "conference": r.conference} for r in teams_df.itertuples() if str(int(r.id)) in rosters]
     ids, missing, requests = espn_team_ids(teams, args.refresh)

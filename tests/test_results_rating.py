@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from utils.results_rating import BETA, BONUS, CAP, expected_value, game_value, power_components
+from utils.store import read_app_team_ratings  # v4.44: the app files are split per screen
 
 APP_DATA = Path(__file__).parent.parent.parent / "cfb-analytics-app" / "data"
 
@@ -80,10 +81,10 @@ class TestPowerComponents:
         assert expected_value(home, away, 2.5, True) == pytest.approx(5.0)
 
 
-@pytest.mark.skipif(not (APP_DATA / "team_ratings.json").exists(), reason="no exported team ratings")
+@pytest.mark.skipif(not (APP_DATA / "team_ratings").is_dir(), reason="no exported team ratings")
 class TestExported:
     def test_every_rated_team_season_carries_power_and_its_parts(self):
-        rows = json.loads((APP_DATA / "team_ratings.json").read_text(encoding="utf-8"))
+        rows = read_app_team_ratings(APP_DATA)
         bad = [r for r in rows if r["overall_rating"] is not None
                and (r.get("power_rating") is None or r.get("rating_part") is None)]
         assert not bad, f"{len(bad)} rated team-seasons have no power rating"
@@ -92,7 +93,7 @@ class TestExported:
                 assert abs(r["power_rating"] - (r["rating_part"] + (r.get("conf_part") or 0) + r["results_rating"])) < 0.05
 
     def test_power_is_centred_on_an_average_team_each_played_season(self):
-        rows = json.loads((APP_DATA / "team_ratings.json").read_text(encoding="utf-8"))
+        rows = read_app_team_ratings(APP_DATA)
         for season in range(2012, 2026):
             ps = [r["power_rating"] for r in rows if r["season"] == season and r.get("power_rating") is not None]
             assert abs(sum(ps) / len(ps)) < 1.5, f"{season}: power is not centred on zero"

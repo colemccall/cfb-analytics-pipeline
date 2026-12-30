@@ -16,7 +16,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils.results_rating import EARNED_FIELDS, earned_ratings, season_earned  # noqa: E402
-from utils.store import fill_shutouts, read_raw  # noqa: E402
+from utils.store import fill_shutouts, read_raw, write_app_live  # noqa: E402
 
 COMPUTED = ROOT / "data" / "computed"
 APP = ROOT.parent / "cfb-analytics-app" / "data"
@@ -69,8 +69,8 @@ def main() -> None:
         for t in doc["teams"]:
             t.update(new.get(t["team_id"]) or dict.fromkeys(EARNED_FIELDS))
         if not check:
-            for dest in (COMPUTED, APP):
-                (dest / path.name).write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+            path.write_text(json.dumps(doc, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+            write_app_live(doc, APP)              # v4.44: the app's copy is split, live_{season}.json + live_players_{season}.json
 
     for path in sorted(COMPUTED.glob("weekly_teams_*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))

@@ -7,6 +7,7 @@ import pytest
 
 from utils import results_rating as rr
 from utils.results_rating import BONUS, CAP, EARNED_BONUS, EARNED_CAP, earned_ratings, game_value, power_components
+from utils.store import read_app_team_ratings  # v4.44: the app files are split per screen
 
 APP_DATA = Path(__file__).parent.parent.parent / "cfb-analytics-app" / "data"
 
@@ -59,7 +60,7 @@ class TestPublished:
         assert rows and all(t.get("earned_rating") is not None for t in rows)
 
     def test_a_played_season_exports_it_and_a_projected_row_does_not_invent_one(self):
-        rows = json.loads((APP_DATA / "team_ratings.json").read_text(encoding="utf-8"))
+        rows = read_app_team_ratings(APP_DATA)          # v4.44: team_ratings/{season}.json
         assert any(r.get("earned_rating") is not None for r in rows if r["season"] == 2025)
         assert all(r.get("earned_rating") is None for r in rows if r["season"] == 2026)
 

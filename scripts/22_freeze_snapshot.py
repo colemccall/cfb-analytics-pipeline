@@ -179,7 +179,9 @@ def main() -> int:
         return 1 if problems else 0
     season = args.season or json.loads((APP_DATA / "manifest.json").read_text(encoding="utf-8"))["current_season"]
     name = f"live_{season}.json"
-    text = (APP_DATA / name).read_text(encoding="utf-8")
+    # v4.44: the app's copy is split (its players are in live_players_{season}.json); the pipeline's computed copy is still the
+    # whole file, byte for byte what the app's was, so the snapshot freezes that.
+    text = (ROOT / "data" / "computed" / name).read_text(encoding="utf-8")
     release = model_version.release()
     if not release:
         print("no release label (the app's js/config.js was not found); a snapshot needs one")

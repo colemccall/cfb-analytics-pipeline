@@ -30,6 +30,18 @@ pytestmark = pytest.mark.skipif(
 
 
 def _load(name):
+    """An app data file, parsed. v4.44 (hub plan phase 4): rosters_{season}.json, team_ratings.json and live_{season}.json
+    are split into per-screen pieces (utils/store.py); their old names are assembled from the pieces here, so every check
+    below still judges the whole export."""
+    from utils.store import read_app_live, read_app_rosters, read_app_team_ratings
+    m = re.fullmatch(r"rosters_(\d{4})\.json", name)
+    if m:
+        return read_app_rosters(int(m[1]), APP_DATA)
+    if name == "team_ratings.json":
+        return read_app_team_ratings(APP_DATA)
+    m = re.fullmatch(r"live_(\d{4})\.json", name)
+    if m:
+        return read_app_live(int(m[1]), APP_DATA, players=True)
     with open(APP_DATA / name, encoding="utf-8") as f:
         return json.load(f)
 
@@ -215,8 +227,8 @@ class TestRosterCardContract:
 
     @pytest.fixture
     def pair(self, season):
-        if not (APP_DATA / f"rosters_{season}.json").exists():
-            pytest.skip(f"no roster file for {season}")
+        if not (APP_DATA / "rosters" / str(season)).is_dir():
+            pytest.skip(f"no roster files for {season}")
         return _load(f"rosters_{season}.json"), _load(f"players_{season}.json")
 
     def test_every_roster_row_has_an_id_a_name_and_a_position(self, pair, season):
@@ -521,9 +533,8 @@ class TestLineUnitRating:
 
     @pytest.fixture(scope="class")
     def team_ratings(self):
-        path = APP_DATA / "team_ratings.json"
-        if not path.exists():
-            pytest.skip("team_ratings.json not exported yet")
+        if not (APP_DATA / "team_ratings").is_dir():
+            pytest.skip("team_ratings/ not exported yet")
         return _load("team_ratings.json")
 
     def test_played_seasons_carry_a_line_rating(self, team_ratings, manifest):
@@ -603,7 +614,7 @@ class TestClassYear:
             if rows and isinstance(rows[0], dict) and "year" in rows[0]:
                 offenders.append(path.name)
         for name in ("rosters_2025.json", "top_players.json"):
-            p = APP_DATA / name
+            p = APP_DATA / ("rosters/2025" if name.startswith("rosters_") else name)
             if not p.exists():
                 continue
             rows = _load(name)
@@ -675,7 +686,7 @@ class TestThreeRatings:
 
     @pytest.fixture(scope="class")
     def season(self, manifest):
-        live = sorted(int(p.stem.split("_")[1]) for p in APP_DATA.glob("live_*.json"))
+        live = sorted(int(p.stem.split("_")[1]) for p in APP_DATA.glob("live_2*.json"))      # not live_players_*
         if not live:
             pytest.skip("no live_{season}.json exported — run script 17 then 12")
         return live[-1]
@@ -892,3 +903,37 @@ class TestResearchExports:
         p = d["placebo"]
         assert p["draws"] >= 100 and p["gap_p05"] <= p["gap_mean"] <= p["gap_p95"]
         assert all(r["n"] >= d["min_program_moves"] and r["low"] <= r["shrunk"] <= r["high"] for r in d["programs"])
+
+
+class TestPerScreenFiles:
+    """v4.44 (hub plan phase 4): a screen fetches the piece it draws. The whole-league files are gone, so the app cannot read a
+    stale whole file beside fresh pieces, and data/ did not grow (648.8 MB before and after the split)."""
+
+    def test_no_whole_league_file_is_left_beside_its_pieces(self):
+        left = [p.name for p in APP_DATA.glob("rosters_*.json")] + [p.name for p in APP_DATA.glob("team_ratings.json")]
+        assert not left, f"whole files still exported beside their pieces: {left}"
+
+    def test_the_app_live_file_carries_no_player_list(self):
+        for p in APP_DATA.glob("live_2*.json"):
+            doc = _load_raw(p)
+            assert "players" not in doc, f"{p.name} still carries its player list (1.6 MB that every screen would fetch)"
+            assert (APP_DATA / f"live_players_{doc['season']}.json").exists(), f"{p.name} has no live_players file"
+
+    def test_every_team_file_holds_only_that_season_and_is_small(self):
+        for folder in sorted((APP_DATA / "rosters").iterdir()):
+            sizes = [p.stat().st_size for p in folder.glob("*.json")]
+            assert sizes and max(sizes) < 400_000, f"rosters/{folder.name}: largest team file {max(sizes or [0]):,} bytes"
+        for p in (APP_DATA / "team_ratings").glob("*.json"):
+            rows = _load_raw(p)
+            assert rows and {r["season"] for r in rows} == {int(p.stem)}, f"team_ratings/{p.name} holds another season's rows"
+
+    def test_every_rated_team_of_the_current_season_has_a_roster_file(self, manifest):
+        season = manifest["current_season"]
+        rated = {r["team_id"] for r in _load("team_ratings.json") if r["season"] == season}
+        files = {int(p.stem) for p in (APP_DATA / "rosters" / str(season)).glob("*.json")}
+        assert rated <= files, f"{len(rated - files)} rated {season} teams have no roster file: {sorted(rated - files)[:5]}"
+
+
+def _load_raw(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
