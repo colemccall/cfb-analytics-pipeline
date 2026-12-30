@@ -179,6 +179,50 @@ def write_app_rosters(season: int, rosters: dict, app_data: Path = APP_DATA_DIR)
         write_json(folder / f"{team_key}.json", rows, silent=True)
     (Path(app_data) / f"rosters_{season}.json").unlink(missing_ok=True)
     print(f"  Wrote rosters/{season}/ ({len(rosters)} team files, {sum(len(v) for v in rosters.values()):,} players)")
+    hs = Path(app_data) / "headshots.json"
+    if hs.exists() and json.loads(hs.read_text(encoding="utf-8")).get("season") == season:
+        write_app_team_headshots(app_data)        # v4.49: the per-team photo files follow this season's rosters
+    return len(rosters)
+
+
+def write_app_schedules_slim(season: int, schedules: dict, app_data: Path = APP_DATA_DIR) -> None:
+    """v4.49: schedules_slim_{season}.json, schedules_{season}.json in columns, written beside it by the same call (script 12):
+    {season, fields, teams: {team_id: [[value per field], ...]}}, "~" for a field a game did not have. Every screen reads every
+    team's schedule for the standings; the columns are 0.18 MB where the objects are 0.47 MB for 2026. Fields are in first-seen
+    order, so a decoded game has the keys of the original in the same order."""
+    from utils.json_utils import write_json
+    fields: list = []
+    for games in schedules.values():
+        for g in games:
+            for k in g:
+                if k not in fields:
+                    fields.append(k)
+    teams = {tid: [[g.get(f, _ABSENT) if f in g else _ABSENT for f in fields] for g in games] for tid, games in schedules.items()}
+    write_json(Path(app_data) / f"schedules_slim_{season}.json", {"season": season, "fields": fields, "teams": teams}, silent=True)
+
+
+def write_app_team_headshots(app_data: Path = APP_DATA_DIR) -> int:
+    """v4.49: headshots/{season}/{team_id}.json, the photo mapping (headshots.json, script 19) cut to one team's roster for the
+    season it was matched on: {source, season, fetched, image, players: {player_id: espn_id}}. A team page and its roster drew a
+    dozen photos from the whole 0.25 MB mapping. Called by script 19 after the mapping and by write_app_rosters after that season's
+    rosters, so neither side can leave it stale. Every team gets a file, an empty mapping included. Returns the number written."""
+    from utils.json_utils import write_json
+    path = Path(app_data) / "headshots.json"
+    if not path.exists():
+        return 0
+    hs = json.loads(path.read_text(encoding="utf-8"))
+    rosters = read_app_rosters(int(hs["season"]), app_data)
+    if not rosters:
+        return 0
+    folder = Path(app_data) / "headshots" / str(hs["season"])
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.json"):
+        if old.stem not in rosters:
+            old.unlink()
+    mapping = hs.get("players", {})
+    for tid, rows in rosters.items():
+        players = {str(r["player_id"]): mapping[str(r["player_id"])] for r in rows if str(r.get("player_id")) in mapping}
+        write_json(folder / f"{tid}.json", {k: hs.get(k) for k in ("source", "season", "fetched", "image")} | {"players": players}, silent=True)
     return len(rosters)
 
 

@@ -43,7 +43,7 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_app_rosters, read_raw
+from utils.store import read_app_rosters, read_raw, write_app_team_headshots
 
 ROOT = Path(__file__).parent.parent
 APP_DATA = ROOT.parent / "cfb-analytics-app" / "data"
@@ -196,6 +196,7 @@ def main() -> None:
     out = {"source": "ESPN", "season": SEASON, "fetched": date.today().isoformat(), "image": IMAGE, "players": mapping}
     (APP_DATA / "headshots.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {APP_DATA / 'headshots.json'} ({(APP_DATA / 'headshots.json').stat().st_size / 1024:.0f} KB)")
+    print(f"Wrote headshots/{SEASON}/ ({write_app_team_headshots(APP_DATA)} team files)")   # v4.49: what a team page reads
 
 
 if __name__ == "__main__":

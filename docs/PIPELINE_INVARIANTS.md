@@ -282,6 +282,10 @@ one fails the suite):
 | `conferences.json` (v4.47) | `team_history.json` | script 12, `utils.store.write_app_conferences` |
 | `offseason_{cycle}_head.json` (v4.47) | `offseason_{cycle}.json` | script 28 |
 | `story_sources.json` (v4.47) | `trajectory.json`, `recruiting_roi.json`, `team_performance.json`, `players_{season}.json` | script 29 (run it after 13-15 and 12) |
+| `live_{season}.json` `top_players` (v4.48) | `live_players_{season}.json` (best 25 by rating) | `utils.store.write_app_live`; `read_app_live(players=True)` drops it |
+| `weekly_teams/{season}/{team_id}.json` (v4.48) | `weekly_teams_{season}.json` | scripts 17b and refresh_earned, `utils.store.write_app_weekly_team_files` |
+| `schedules_slim_{season}.json` (v4.49) | `schedules_{season}.json` | script 12, `utils.store.write_app_schedules_slim` |
+| `headshots/{season}/{team_id}.json` (v4.49) | `headshots.json` cut to `rosters/{season}/` | script 19 and `write_app_rosters` for that season, `utils.store.write_app_team_headshots` |
 
 Any glob over `players_*.json` must be `players_[0-9]*.json`, or it also matches the slim files.
 

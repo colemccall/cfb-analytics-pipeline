@@ -6,6 +6,7 @@ this is what stops the two drifting. Same pattern as
 test_export_contract.py::test_frontend_season_constants_agree.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -184,3 +185,11 @@ def test_headline_weights_match_script_10():
     assert m, "config.js has no HEADLINE_WEIGHTS"
     roster, stats, results = (eval(x, {"__builtins__": {}}) for x in m.groups())
     assert (roster, stats, results) == pytest.approx((s10.W_ROSTER_BLEND, s10.W_STATS_BLEND, s10.W_RESULTS_BLEND))
+
+
+def test_headshot_team_seasons_are_the_mapping_season():
+    """v4.49: HEADSHOT_TEAM_SEASONS is the season headshots.json was matched on, the one with headshots/{season}/ beside it. A season
+    listed without its folder would fall back to the whole mapping quietly; a stale one would show last season's cut."""
+    hs = json.loads((APP_DATA / "headshots.json").read_text(encoding="utf-8"))
+    folders = sorted(int(p.name) for p in (APP_DATA / "headshots").iterdir() if p.is_dir())
+    assert _js_int_list("HEADSHOT_TEAM_SEASONS") == [hs["season"]] == folders

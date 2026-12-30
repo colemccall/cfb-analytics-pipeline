@@ -517,15 +517,25 @@ class TestRatingBasis:
     def test_recruiting_basis_rows_exist_and_are_not_rare(self, players):
         """If this ever reads zero, the derivation has silently broken.
 
-        Two thirds of a roster having no production is the fact the field exists
-        to expose; a version that labels everything `production` would pass every
-        other test here and publish the original lie.
+        A version that labels everything `production` would pass every other test here and publish the original lie. v4.49
+        rewrote the check: until v4.20 a player with one or two games was tiered bench and labelled `recruiting`; the low-game rule
+        blends those games with his recruiting prior and labels him `blended`, which is what his number is. `recruiting` alone fell
+        to 4.7% of 2025's rated rows (395 of 8,369) and a 5% floor failed on every run from v4.20 to v4.48 with nothing broken. What
+        the floor meant to guard is the non-production share, and each label's link to what produced it, so those are the checks.
+        Measured 2016-2025: non-production 24.4-33.2% of rated rows; recruiting rows with no game 97.7-100%; one-or-two-game rows
+        labelled blended 99.5-100%.
         """
         rated = [p for p in players if p.get("overall_rating") is not None]
         rec = [p for p in rated if p.get("rating_basis") == "recruiting"]
-        assert len(rec) > 0.05 * len(rated), (
-            f"only {len(rec)} of {len(rated)} rated rows are recruiting-based. "
-            "Expected a substantial share — check the tier derivation.")
+        assert rec, "no rated row is recruiting-based: the tier derivation has broken"
+        nonprod = [p for p in rated if p.get("rating_basis") in ("recruiting", "blended")]
+        assert len(nonprod) > 0.15 * len(rated), (
+            f"only {len(nonprod)} of {len(rated)} rated rows are recruiting-based or blended; expected 24-33% (2016-2025)")
+        no_game = sum(1 for p in rec if not p.get("games_played"))
+        assert no_game >= 0.9 * len(rec), f"{len(rec) - no_game} of {len(rec)} recruiting-based rows played a game"
+        few = [p for p in rated if p.get("games_played") in (1, 2)]
+        blended = sum(1 for p in few if p.get("rating_basis") == "blended")
+        assert few and blended >= 0.9 * len(few), f"{blended} of {len(few)} one-or-two-game rows are labelled blended"
 
 
 class TestLineUnitRating:
@@ -1033,3 +1043,26 @@ class TestV448DerivedFiles:
         rated = [p for p in players if p.get("overall_rating") is not None]
         want = [p["player_id"] for p in sorted(rated, key=lambda p: -p["overall_rating"])[:25]]
         assert [p["player_id"] for p in head["top_players"]] == want, "the head's top players are not the list's best 25"
+
+
+class TestV449DerivedFiles:
+    """v4.49: every screen reads the schedules in columns, and a team page its team's cut of the photo map; each equals its source."""
+
+    def test_slim_schedules_decode_to_the_whole_files(self):
+        seasons = sorted(int(p.stem.split("_")[1]) for p in APP_DATA.glob("schedules_[0-9]*.json"))
+        assert seasons and seasons == sorted(int(p.stem.split("_")[2]) for p in APP_DATA.glob("schedules_slim_*.json"))
+        for season in seasons:
+            whole, slim = _load(f"schedules_{season}.json"), _load(f"schedules_slim_{season}.json")
+            back = {t: [{f: v for f, v in zip(slim["fields"], r) if v != "~"} for r in rows] for t, rows in slim["teams"].items()}
+            assert back == whole, f"schedules_slim_{season}.json does not decode to schedules_{season}.json"
+
+    def test_team_headshot_files_are_the_map_cut_to_each_roster(self):
+        from utils.store import read_app_rosters
+        hs = _load("headshots.json")
+        rosters = read_app_rosters(hs["season"], APP_DATA)
+        folder = APP_DATA / "headshots" / str(hs["season"])
+        assert {p.stem for p in folder.glob("*.json")} == set(rosters)
+        for tid, rows in rosters.items():
+            one = _load(f"headshots/{hs['season']}/{tid}.json")
+            want = {str(r["player_id"]): hs["players"][str(r["player_id"])] for r in rows if str(r["player_id"]) in hs["players"]}
+            assert one["players"] == want and one["image"] == hs["image"], f"team {tid}'s photo file differs from the map"

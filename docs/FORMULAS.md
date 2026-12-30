@@ -433,6 +433,13 @@ than newly computed:
 | `recruiting` | the number **is** `position_avg + stars_delta`, a six-valued step function | 29,427 |
 | `withheld` | OL — `rating_status: "not_rated"` | 47,958 |
 
+**v4.49, the counts today.** The table is v4.5's. v4.20's low-game rule blends one or two games with the
+recruiting prior and labels the row `blended`, where before it was tiered bench and labelled `recruiting`.
+Over 2008-2025 the export holds 70,719 production, 23,479 blended (22.4% of 104,601 rated), 10,403
+recruiting (9.9%) and 45,056 withheld. Since 2016 a recruiting-based row is one with no game (97.7-100%);
+`test_recruiting_basis_rows_exist_and_are_not_rare` checks that and the non-production share (24.4-33.2%)
+in place of a 5% floor on `recruiting` alone, which 2025 fell under (4.7%) with nothing broken.
+
 §7 has always said two thirds of a roster has no production to measure. Nothing on the site
 said which two thirds, so a backup's 54 and a starter's 54 were published as the same kind of
 object. This is the same category error as the withdrawn OL rating, differing only in degree,
