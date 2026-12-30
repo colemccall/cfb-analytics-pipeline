@@ -266,11 +266,14 @@ After the chain, the scripts that read its exports (none writes a rating):
 
 ```text
 24 → portal level change + portal_outcomes.json (needs 07; reads the app's team_history.json)
-28 → the 2027 offseason file (reads the app's 2026 rosters; --offline: no download, newest frozen portal day)
+28 → the 2027 offseason file (reads the app's 2026 rosters; --offline: no download, newest frozen portal day; v4.54: each linked
+     row carries its 2027 projection when the app's trajectory.json predicts 2027, so run it after 15)
 29 → extras: polls, lines, weather, coaches, team marks, draft, WEPA/success, home-state maps (v4.46; reads raw tables,
      the app's schedules and roster files, so run it after 12)
 30 → portal demand for the 2027 entrants (v4.52; reads raw transfers and recruiting, the slim season files and the 2027
      offseason file, so run it after 28, each day 28 runs; writes nothing when its out-of-sample gate fails)
+31 → the pay reference (v4.54; reads the newest data/raw/nil/csc_football_{date}.json, a browser read of the College Sports
+     Commission's reports; any time after a new snapshot)
 ```
 
 Small files written beside the whole ones they are cut from, by the same call, so a screen that needs a

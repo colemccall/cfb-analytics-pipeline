@@ -234,3 +234,21 @@ players with 6+ games, split by whether he changed schools. Moved (844): model M
 bias −2.12. Stayed (1,899): 6.55, 9.56, 90.7%, −2.70. Offence moved (301): 7.49 against 9.06; defence moved (543): 6.36 against 8.85.
 Provisional: ratings to date are not final, and the 6-game filter keeps players who earned the field. Re-run with `--final` after the
 season closes (`docs/RUNBOOK_SEASON_CLOSE.md`); the portal Board's 2027 projection ships only if movers beat carry-forward there.
+
+## v4.54 - the 2027 projection, from 2026 rated as finished (mirrors METHODS `projection`)
+
+2026 was rated as a finished season (scripts 06, 07, 10, 11; no pace scaling; games through Dec 27) and script 15 projected 2027
+from it: 5,904 players. Held-out 2023-24 gate: offence 8.08 against carry-forward 9.05 (coverage 78.8%), defence 8.51 against
+9.62 (77.9%).
+
+The transfer check (`validate_projection_movers.py --store`) on the 2026 projection against finished 2026, 6+ games:
+
+| Group | n | Model MAE | Carry-forward | 80% coverage |
+|---|---|---|---|---|
+| All | 2,743 | 7.96 | 9.76 | 79.8% |
+| Moved | 844 | 8.60 | 10.10 | 74.5% |
+| Stayed | 1,899 | 7.67 | 9.61 | 82.1% |
+
+Movers beat carry-forward; their intervals under-cover by 5.5 points. The Portal and the Board show 931 of the 1,164 rated 2027
+entrants (no lineman, kicker or punter is projected). The projection starts from the finished 2026 rating, which runs 2.81
+below the live rating the site still shows; the tooltip gives the starting rating. Redo after the title game (runbook).

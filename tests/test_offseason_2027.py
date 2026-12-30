@@ -137,3 +137,34 @@ class TestExport:
         for x in linked:
             assert x["career"] == sorted(want.get(x["player_id"], []), key=lambda r: r[0]), x["name"]
         assert all(r[0] >= o28.CAREER_FIRST_SEASON for x in linked for r in x["career"])
+
+
+class TestProjections:
+    """v4.54: each linked portal row carries its projection for the cycle, and only for the cycle."""
+
+    def _traj(self, tmp_path, season):
+        doc = {"_meta": {"predicts_season": season}, "predictions": [
+            {"player_id": 7, "predicted_ovr": 81.24, "proj_low": 72.0, "proj_high": 90.1, "current_ovr": 78.0,
+             "trajectory_label": "steady", "confidence": "high"},
+            {"player_id": 8, "predicted_ovr": None}]}
+        (tmp_path / "trajectory.json").write_text(json.dumps(doc), encoding="utf-8")
+
+    def test_a_trajectory_for_the_cycle_gives_five_fields_per_player(self, tmp_path):
+        self._traj(tmp_path, o28.CYCLE)
+        out = o28.projections(o28.CYCLE, tmp_path)
+        assert out == {7: [81.2, 72.0, 90.1, 78.0, "steady", "high"]}
+
+    def test_a_trajectory_for_another_season_gives_none(self, tmp_path):
+        self._traj(tmp_path, o28.CYCLE - 1)
+        assert o28.projections(o28.CYCLE, tmp_path) == {}
+
+    def test_the_shipped_file_carries_projections_that_match_trajectory(self):
+        traj = json.loads((APP_DATA / "trajectory.json").read_text(encoding="utf-8"))
+        if traj["_meta"]["predicts_season"] != o28.CYCLE:
+            pytest.skip("trajectory.json does not predict the cycle yet")
+        by = {x["player_id"]: x for x in traj["predictions"]}
+        doc = json.loads((APP_DATA / f"offseason_{o28.CYCLE}.json").read_text(encoding="utf-8"))
+        rows = [x for x in doc["pool"] if "proj" in x]
+        assert len(rows) == doc["portal"]["projected"] > 0
+        for x in rows:
+            assert x["player_id"] in by and abs(x["proj"][0] - by[x["player_id"]]["predicted_ovr"]) < 0.06

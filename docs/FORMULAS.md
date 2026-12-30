@@ -920,3 +920,27 @@ Evidence (log loss, out of sample): 2025 model 0.891 vs rating+origin 0.947, rat
 0.971, 0.994, 1.059. Production shuffled: 1.035 / 1.025. Pedigree shuffled: 0.903 / 0.924. Rehearsal 2021-2025 -> 2026: 0.886,
 P(Power) 6.7 points low on average. Limits: low by more each cycle; not a price; landing is not fit; 765 of 1,928 readings are for
 unproven entrants; 1,010 unlinked entries get none.
+
+## v4.54 - pay reference (mirrors METHODS `nil-reference`)
+
+Source: the College Sports Commission's School Revenue Share Compensation Report (CAPS, football payments made or scheduled
+2026-01-01 to 2026-12-31) and NIL Go Payments Compensation Report (football deals cleared 2026-01-01 to 2026-11-30), read in a
+browser on 2026-12-30 (the pages draw their tables with JavaScript and offer no file) and frozen in
+`data/raw/nil/csc_football_2026-12-30.json`. Anonymised cohort percentiles; no athlete, school or deal is identified.
+
+```
+position  = ours -> CSC: QB Quarterback, RB Running Back, WR Wide Receiver, TE Tight End, OL Offensive Lineman,
+            DL and EDGE Defensive Lineman, LB Linebacker, CB S DB Defensive Back, K Kicker, P Punter
+level     = A4 if P(Power) >= P(Group of Five) else G5          (portal demand, script 30)
+shown     = revenue_share[position][level].without_zero: p25 - p75, and p50     (the Demand tooltip)
+scripts/31_nil_reference.py -> cfb-analytics-app/data/nil_reference.json
+```
+
+Reality: CSC's A4 is the ACC, Big Ten, Big 12 and SEC; our Power level also counts Notre Dame. NIL Go totals are stored and not
+shown (contracted totals over deals of different lengths).
+
+Evidence: paid-player medians, Power against Group of Five: quarterbacks $200,000 (n=263) / $47,000 (n=188); defensive linemen
+$155,500 (910) / $28,000 (633); defensive backs $114,000 (1,170) / $24,000 (776).
+
+Limits: a cohort's range, never a player's price or a school's budget; revenue share only on screen; a dated snapshot; CSC's
+positions are what schools reported (an EDGE listed as a linebacker is in CSC's linebacker cohort); never in a rating.

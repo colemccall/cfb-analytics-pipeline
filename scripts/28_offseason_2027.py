@@ -205,6 +205,23 @@ def careers(player_ids: set, app_data: Path = APP_DATA) -> dict:
     return out
 
 
+def projections(cycle: int = CYCLE, app_data: Path = APP_DATA) -> dict:
+    """{player_id: [predicted, low, high, from_rating, label, confidence]} from trajectory.json, only when it predicts `cycle`.
+
+    v4.54: the Portal and the Board show each entrant's projection for the coming season. trajectory.json is 2.8 MB, so the few
+    fields a row needs travel in this file instead. A trajectory for another season (before script 15 runs from the finished
+    season) gives none: a projection for the wrong season must not look like one for this one.
+    """
+    path = Path(app_data) / "trajectory.json"
+    doc = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if (doc.get("_meta") or {}).get("predicts_season") != cycle:
+        return {}
+    r1 = lambda v: None if v is None else round(float(v), 1)  # noqa: E731
+    return {x["player_id"]: [r1(x["predicted_ovr"]), r1(x.get("proj_low")), r1(x.get("proj_high")), r1(x.get("current_ovr")),
+                             x.get("trajectory_label"), x.get("confidence")]
+            for x in doc.get("predictions", []) if x.get("predicted_ovr") is not None}
+
+
 def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[list[dict], dict]:
     """Every portal entry, linked to its 2026 roster row where it can be, and the linking counts."""
     pool, how = [], Counter()
@@ -224,9 +241,12 @@ def build_pool(entries: list[dict], rosters: dict, team_id_of: dict) -> tuple[li
             "rating_2026": rating, "rating_basis": basis, "games_2026": row.get("live_games") if row else None,
         })
     history = careers({p["player_id"] for p in pool if p["player_id"] is not None})
+    proj = projections()
     for p in pool:
         if p["player_id"] is not None:
             p["career"] = history.get(p["player_id"], [])
+            if p["player_id"] in proj:
+                p["proj"] = proj[p["player_id"]]
     pool.sort(key=lambda p: (p["portal_date"] or "9999"), reverse=True)
     return pool, dict(how)
 
@@ -302,6 +322,7 @@ def main():
         "portal": {
             "entries": len(pool), "from_fbs": len(fbs), "linked": sum(p["player_id"] is not None for p in fbs),
             "rated_2026": sum(p["rating_2026"] is not None for p in fbs), "committed": sum(p["to_school"] is not None for p in pool),
+            "projected": sum("proj" in p for p in pool),
             "committed_to_fbs": sum(p["to_team_id"] is not None for p in pool), "link_kinds": how,
             "by_month": dict(sorted(months.items())), "latest_entry": max((p["portal_date"] for p in pool if p["portal_date"]), default=None),
         },

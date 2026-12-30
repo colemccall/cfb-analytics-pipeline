@@ -501,3 +501,15 @@ reading moves.
 | Train only on the last two or three cycles | rehearsals 2025 and 2026 | rejected | 0.002 to 0.010 lower log loss, but chosen by looking at the test cycles themselves; all cycles kept |
 | No label shift | the same tests | rejected | log loss 0.899 / 0.927 against 0.891 / 0.911, and a larger bias; the gate passes either way, so the shift does not move it |
 | Take a missing destination as "none" as recorded | 9,870 entrants | rejected | 508 withdrawals and 271 unrecorded FBS landings were mislabelled; fixing them took log loss from 0.943 / 0.979 to 0.899 / 0.927 before the shift |
+
+## v4.54 - pay sources and the finished 2026 (mirrors METHODS `nil-reference` and CHANGES `v4.54-...`)
+
+| Option | Status | Why |
+|---|---|---|
+| A per-player estimate of what a portal player is seeking | rejected | No per-player payments exist in any source held, so it cannot be tested. Demand (where players like him landed) is the tested stand-in. |
+| On3 NIL valuations | rejected | Owner, 2026-12-30: excluded. Its terms page refused an automated read. |
+| Knight-Newhouse finances as a school's budget | rejected | Raw download needs a personal registration; terms allow non-commercial use with credit; fiscal 2025 predates revenue sharing ($52.93M across FBS publics). Revisit with fiscal 2026. |
+| The revenue-sharing cap as a school's budget | rejected | About $20.5M for 2025-26 is every school's ceiling for all athletics, not football spending; the same number on every board. |
+| Switch the site's 2026 player numbers to the finished ratings now | deferred | About 20 call sites in 10 app files branch on the live / projected season lists, and the title game is unplayed. The finished ratings are the 2027 projection's base meanwhile; they run 2.81 below live (r 0.912, 4,416 players with 6+ games). |
+| Script 16 for 2027 | rejected | No 2027 roster exists to project. |
+| trajectory.json on the Portal | rejected | 2.8 MB for 931 rows; script 28 carries the five fields instead (+33 KB). |
