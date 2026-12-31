@@ -989,3 +989,10 @@ gone with no recorded pick 12.5%; below 85: back 59.1%.
 assumed leaving"; class_year == 4 is marked "may not be back"; class_year >= 3 AND live 2026 rating > 85 is marked "draft or transfer
 candidate". Return rates behind the marks are pooled over 2023-2026 rosters (script 28 `RETURN_SEASONS`), not 2016-2025 as a v4.56 label said.
 The portal snapshot is dated by the local calendar day (an evening US Eastern run had been dated tomorrow in UTC).
+
+### v4.60 - a mover's "Now" in a season still being played
+
+`transfers_{season}.json`: for a season with a live roster (script 17), `ovr_current = null` and `ovr_live = live_rating` (earned to date,
+rescaled to full-season pace), with `live_through_week`. The Portal and a team's Transfers page show `ovr_current ?? ovr_live` under NOW,
+the to-date one with the to-date treatment, and CHANGE = that minus `ovr_previous`. An earned frame written early for the season (v4.54
+rated 2026 as if finished) is not read until the site switches the season. 2026: 1,894 of 2,818 movers carry a to-date rating (was 0).

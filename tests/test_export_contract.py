@@ -876,6 +876,23 @@ class TestTransferHomeState:
                     assert "hometown_state" in t, f"{p.name}: a transfer row lacks hometown_state"
 
 
+class TestTransferLiveRating:
+    """v4.60: a season still being played shows a mover's to-date rating as ovr_live and never an earned ovr_current, so a number from
+    an early finished frame cannot appear on the Portal before the site switches the season; a played season carries no ovr_live."""
+
+    def test_live_season_has_to_date_and_no_earned_now(self):
+        for p in sorted(APP_DATA.glob("transfers_[0-9]*.json")):
+            season = int(p.stem.split("_")[1])
+            rows = [t for rs in json.loads(p.read_text(encoding="utf-8")).values() for t in rs if t.get("direction") == "in"]
+            has_live = any("ovr_live" in t for t in rows)
+            if has_live:
+                assert all(t.get("ovr_current") is None for t in rows), f"{p.name}: a live season carries an earned ovr_current"
+                assert sum(t.get("ovr_live") is not None for t in rows) > 0.5 * len(rows), f"{p.name}: most movers lack a to-date rating"
+            else:
+                assert season < max(int(q.stem.split("_")[1]) for q in APP_DATA.glob("transfers_[0-9]*.json")) or not rows or \
+                    any(t.get("ovr_current") is not None for t in rows), f"{p.name}: the newest season shows no rating at all"
+
+
 class TestTeamHistoryRecord:
     """A season's record is both counts or neither. A team that never lost has
     0 losses, not a missing one (LSU 2019 was printed "15-null" until v4.27.3)."""

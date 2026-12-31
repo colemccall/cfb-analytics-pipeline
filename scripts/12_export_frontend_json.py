@@ -1091,6 +1091,12 @@ def export_transfers(T: dict, output_dir: Path, season: int) -> None:
     earned frame is read, so for an unplayed season ovr_current is always null —
     a projection is never shown as a transfer's result. Unresolved schools
     export as "Unknown school"; unlinked transfers are skipped.
+
+    v4.60: a season still being played has no earned frame, so every row's
+    ovr_current was null and the Portal's NOW column read a dash for all 2,818
+    2026 movers. Such a season carries ovr_live instead: the earned-to-date rating
+    (script 17, the number the rest of the season's pages show), never written
+    into ovr_current, so a to-date number cannot pass for a finished one.
     """
     tr  = T["transfers"]
     pl  = T["players"]
@@ -1143,6 +1149,9 @@ def export_transfers(T: dict, output_dir: Path, season: int) -> None:
         psid = ps_id_map.get((_i(pid), _i(seas), _i(team_id)))
         return ps_ovr_map.get(psid) if psid else None
 
+    live = (T.get("live_roster") or {}).get(season) or {}
+    live_players = live.get("players") or {}
+
     transfers: dict = {}
     for _, row in merged.iterrows():
         portal_date = str(row["portal_date"]) if row.get("portal_date") else None
@@ -1167,6 +1176,14 @@ def export_transfers(T: dict, output_dir: Path, season: int) -> None:
             "ovr_current":    round(ovr_current,  1) if ovr_current  else None,
             "ovr_previous":   round(ovr_previous, 1) if ovr_previous else None,
         }
+        if live_players:
+            # A season still being played shows its to-date rating; an earned frame written for it early (v4.54 rated 2026 as if
+            # finished, which the site has not switched to) must not appear here first.
+            entry["ovr_current"] = None
+            lv = live_players.get(pid) if pid is not None else None
+            if lv and lv.get("live_rating") is not None:
+                entry["ovr_live"] = round(float(lv["live_rating"]), 1)
+                entry["live_through_week"] = live.get("through_week")
         if from_id:
             transfers.setdefault(str(from_id), []).append({**entry, "direction": "out"})
         if to_id:
