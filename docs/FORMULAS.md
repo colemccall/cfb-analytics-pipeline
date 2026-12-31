@@ -881,7 +881,7 @@ map       = per home state from the roster files: players, rated mean (shaded on
 ```
 
 scripts/29_export_extras.py -> team_extras/{season}.json, team_extras/by_team.json, draft.json, player_extras/{season}.json, maps/{season}.json.
-Lines 2013-2025 about 830-944 games a season (2020: 567), 2026: 53; weather none for 2026; 4,010 of 4,858 picks linked to a player.
+Lines 2013-2025 about 830-944 games a season (2020: 567), 2026: 53; weather none for 2026; 4,099 of 4,858 picks linked to a player (v4.59: 4,010 by athlete id, 89 by a unique name match on the school's roster in the two seasons before the draft; precision 3,904 of 3,909 on id-linked picks).
 
 ## v4.46 - Portal Results
 
@@ -982,3 +982,10 @@ candidate = back with class_year 3 or 4 and live 2026 rating > 85   (replaces th
 
 Of 1,178 such player-seasons 2021-2025 (scripts/research/draft_candidate_outcomes.py): back 46.7%, drafted 28.3%, transferred 12.6%,
 gone with no recorded pick 12.5%; below 85: back 59.1%.
+
+### v4.59 - 2027 Roster uses the depth chart's rules
+
+`back = on the 2026 roster AND not in the 2027 portal AND class_year < 5`; players with class_year >= 5 are counted as "past a fifth year,
+assumed leaving"; class_year == 4 is marked "may not be back"; class_year >= 3 AND live 2026 rating > 85 is marked "draft or transfer
+candidate". Return rates behind the marks are pooled over 2023-2026 rosters (script 28 `RETURN_SEASONS`), not 2016-2025 as a v4.56 label said.
+The portal snapshot is dated by the local calendar day (an evening US Eastern run had been dated tomorrow in UTC).

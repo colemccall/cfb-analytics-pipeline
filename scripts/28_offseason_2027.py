@@ -317,7 +317,9 @@ def main():
         key = load_api_key()
         entries = fetch_transfer_portal(key, CYCLE)
         recruits = fetch_recruiting(key, CYCLE)
-        froze = freeze_snapshot(entries, now.strftime("%Y-%m-%d"))
+        # v4.59: the day is the local calendar day, not UTC. An evening run in US Eastern time is already tomorrow in UTC, so it froze
+        # "tomorrow" and the next daytime run found that day taken and kept nothing (2026-12-30, a 20:03 run wrote 2026-12-31.json).
+        froze = freeze_snapshot(entries, now.astimezone().strftime("%Y-%m-%d"))
         print(f"  portal {CYCLE}: {len(entries):,} entries ({'frozen' if froze else 'day already frozen'}); class: {len(recruits):,} recruits")
 
     teams = json.loads((APP_DATA / "teams.json").read_text(encoding="utf-8"))

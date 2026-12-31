@@ -546,3 +546,13 @@ reading moves.
 |---|---|---|
 | Label candidates "probable" | rejected | 53.3% of past candidates left: more likely than not, but only just |
 | Remove candidates from the chart | rejected | 46.7% were back the next season |
+
+
+## v4.59 - draft link fallback, 2027 Roster rules (mirrors METHODS `team-game-extras`, `depth-chart-2027`)
+
+| Option | Status | Why |
+|---|---|---|
+| Name fallback on the pick's own school, two seasons before the draft, unique match, player holds no pick | shipped | Agrees with the athlete-id link on 3,904 of 3,909 picks (99.9%); links 89 more (4,010 -> 4,099) |
+| Match a pick's name across every school | rejected | The pick names its school; another school's roster can only add false matches |
+| Link the 252 picks drafted in 2008 | blocked | Their last college season (2007) is before the archive |
+| Keep the 2027 Roster's "back" as simply "not in the portal" | rejected | It disagreed with the 2027 depth chart on the same team (Boise State 95 vs 81) |

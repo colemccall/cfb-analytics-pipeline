@@ -202,19 +202,52 @@ def build_team_marks(records, returning, ats) -> dict:
     return out
 
 
-def build_draft(picks: list[dict], athlete: dict) -> dict:
-    """draft.json: each linked player's pick, and each school's picks by year (linked or not)."""
-    players, teams, linked = {}, defaultdict(list), 0
-    for d in sorted(picks, key=lambda d: (_int(d.get("year")) or 0, _int(d.get("overall")) or 0)):
-        pid = athlete.get(str(_int(d.get("collegeAthleteId"))))
+def _name_key(name) -> str:
+    """A name reduced to letters, without a suffix: "B.J. Raji Jr." and "BJ Raji" meet."""
+    import re
+    return re.sub(r"[^a-z]", "", re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", str(name or "").lower()))
+
+
+def roster_names(rosters_by_season: dict) -> dict:
+    """{(season, team_id, name key): {player_id}} over the app's rosters, for the draft's name fallback."""
+    out: dict = defaultdict(set)
+    for season, teams in rosters_by_season.items():
+        for key, rows in (teams or {}).items():
+            tid = _int(key)
+            for r in rows or []:
+                if tid is not None and r.get("player_id") is not None:
+                    out[(season, tid, _name_key(r.get("name")))].add(r["player_id"])
+    return out
+
+
+def build_draft(picks: list[dict], athlete: dict, names: dict | None = None) -> dict:
+    """draft.json: each linked player's pick, and each school's picks by year (linked or not).
+
+    v4.59: a pick whose athlete id is not in players (or has none) falls back to its name on its school's roster in either of the two
+    seasons before the draft, when exactly one player matches and that player holds no pick of his own. On the 3,909 picks the id
+    links and that have a school, the same match names the same player 3,904 times (99.9%); it reached 89 of 848 unlinked picks."""
+    names = names or {}
+    ordered = sorted(picks, key=lambda d: (_int(d.get("year")) or 0, _int(d.get("overall")) or 0))
+    by_id = {d_i: athlete.get(str(_int(d.get("collegeAthleteId")))) for d_i, d in enumerate(ordered)}
+    taken = {pid for pid in by_id.values() if pid is not None}
+    players, teams, linked, by_name = {}, defaultdict(list), 0, 0
+    for d_i, d in enumerate(ordered):
+        pid = by_id[d_i]
         year = _int(d.get("year"))
+        tid0 = _int(d.get("team_id"))
+        if pid is None and tid0 is not None and year is not None:
+            hits = set().union(*(names.get((s, tid0, _name_key(d.get("name"))), set()) for s in (year - 1, year - 2)))
+            if len(hits) == 1 and next(iter(hits)) not in taken:
+                pid = next(iter(hits))
+                taken.add(pid)
+                by_name += 1
         if pid is not None:
             linked += 1
             players[str(pid)] = [year, _int(d.get("round")), _int(d.get("pick")), _int(d.get("overall")), d.get("nflTeam"), d.get("position")]
         tid = _int(d.get("team_id"))
         if tid is not None:
             teams[str(tid)].append([year, _int(d.get("round")), _int(d.get("overall")), d.get("name"), pid, d.get("position")])
-    return {"players": players, "teams": dict(teams), "linked": linked, "picks": len(picks)}
+    return {"players": players, "teams": dict(teams), "linked": linked, "linked_by_name": by_name, "picks": len(picks)}
 
 
 def build_player_extras(wepa: list[dict], success: list[dict], athlete: dict) -> dict:
@@ -366,9 +399,13 @@ def main() -> None:
                                                              "teams": by_team}, silent=True)
     print(f"  team_extras/by_team.json  {len(by_team)} teams")
 
-    draft = build_draft(_rows("draft_picks"), athlete)
+    picks = _rows("draft_picks")
+    seasons = {s for d in picks if _int(d.get("year")) for s in (_int(d["year"]) - 1, _int(d["year"]) - 2) if s >= 2008}
+    rosters = {s: read_app_rosters(s) for s in sorted(seasons)}
+    draft = build_draft(picks, athlete, roster_names({s: r for s, r in rosters.items() if r}))
     write_json(APP_DATA_DIR / "draft.json", draft, silent=True)
-    print(f"  draft.json  {draft['picks']} picks, {draft['linked']} linked to a player ({draft['linked'] / max(1, draft['picks']):.1%})")
+    print(f"  draft.json  {draft['picks']} picks, {draft['linked']} linked to a player ({draft['linked'] / max(1, draft['picks']):.1%}),"
+          f" {draft['linked_by_name']} of them by name on the school's roster")
 
     stories = build_story_sources()
     write_json(APP_DATA_DIR / "story_sources.json", stories, silent=True)
