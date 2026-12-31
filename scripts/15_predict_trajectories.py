@@ -51,6 +51,7 @@ Usage:
 """
 
 import argparse
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -60,7 +61,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_raw, read_ratings
+from utils.store import read_raw, read_ratings, write_app_player_shards
 from utils.class_year import derive_class_year, recruit_year_map
 from utils.draft import apply_departure_rate, departure_rates, drafted_by_player
 from utils.json_utils import write_json
@@ -1282,6 +1283,10 @@ def main() -> None:
         "predictions": records,
     })
     write_json(OUTPUT_DETAIL_PATH, details)
+    # v4.63: split by player for the player card, beside the full files (the card read 2.8 MB + 5.5 MB for one player's rows)
+    traj = json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))
+    write_app_player_shards("trajectory_by_player", {r["player_id"]: r for r in traj["predictions"]}, _APP_DATA, head={"_meta": traj["_meta"]})
+    write_app_player_shards("trajectory_detail_by_ps", details, _APP_DATA)
     print(f"Done. {len(records)} projections written to {OUTPUT_PATH.name} "
           f"(+ per-player detail in {OUTPUT_DETAIL_PATH.name})")
 

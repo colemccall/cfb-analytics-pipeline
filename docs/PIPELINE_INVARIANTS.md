@@ -291,6 +291,13 @@ one fails the suite):
 | `weekly_teams/{season}/{team_id}.json` (v4.48) | `weekly_teams_{season}.json` | scripts 17b and refresh_earned, `utils.store.write_app_weekly_team_files` |
 | `weekly_ranks_{season}.json` (v4.61) | `weekly_teams_{season}.json` (seven fields) | scripts 17b and refresh_earned, `utils.store.write_app_weekly_ranks` (called by `write_app_weekly_team_files`) |
 | `power_games/{season}/{team_id}.json` (v4.61) | `power_games_{season}.json` | script 12, `utils.store.write_app_power_games_by_team` |
+| `trajectory_by_player/NN.json` (v4.63; NN = player_id % 64, `_meta` in each) | `trajectory.json` | script 15, `utils.store.write_app_player_shards` |
+| `trajectory_detail_by_ps/NN.json` (v4.63; NN = player_season_id % 64) | `trajectory_detail.json` | script 15 |
+| `player_transfers_by/NN.json` (v4.63) | `player_transfers.json` | script 12 |
+| `draft_players/NN.json` (v4.63) | `draft.json` (`players`) | script 29 |
+| `weekly_players/{season}/NN.json` (v4.63) | `weekly_players_{season}.json` | script 17b |
+| `live_players/{season}/NN.json` (v4.63) | `live_players_{season}.json` | scripts 17 and refresh_earned, `utils.store.write_app_live` |
+| `players_slim_head_{season}.json` (v4.63; top 300 per position group by best available) | `players_slim_{season}.json` | script 12, `utils.store.write_app_players_slim_head` (called by `write_app_players_slim`) |
 | `schedules_slim_{season}.json` (v4.49) | `schedules_{season}.json` | script 12, `utils.store.write_app_schedules_slim` |
 | `headshots/{season}/{team_id}.json` (v4.49) | `headshots.json` cut to `rosters/{season}/` | script 19 and `write_app_rosters` for that season, `utils.store.write_app_team_headshots` |
 

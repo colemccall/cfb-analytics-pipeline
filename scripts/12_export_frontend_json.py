@@ -48,7 +48,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_conferences, write_app_game_marks, write_app_power_games_by_team, write_app_players_slim, write_app_rosters, write_app_schedules_slim, write_app_team_ratings
+from utils.store import read_raw, read_computed, read_ratings, COMPUTED_DIR, write_app_player_shards, write_app_conferences, write_app_game_marks, write_app_power_games_by_team, write_app_players_slim, write_app_rosters, write_app_schedules_slim, write_app_team_ratings
 from utils.seasons import CURRENT_SEASON as SEASONS_CURRENT
 from utils.class_year import attach_class_year
 from utils.stat_agg import META_KEYS, aggregate_game_stats, has_box_score, parse_stat_data as _parse_stat_data
@@ -1384,6 +1384,7 @@ def export_player_transfers(T: dict, output_dir: Path) -> None:
         out[pid_key].sort(key=lambda e: e.get("transfer_year") or 0)
 
     write_json(output_dir / "player_transfers.json", out)
+    write_app_player_shards("player_transfers_by", out, output_dir)   # v4.63: one player's moves, for his card
 
 
 # ---------------------------------------------------------------------------

@@ -1099,3 +1099,63 @@ class TestV449DerivedFiles:
             one = _load(f"headshots/{hs['season']}/{tid}.json")
             want = {str(r["player_id"]): hs["players"][str(r["player_id"])] for r in rows if str(r["player_id"]) in hs["players"]}
             assert one["players"] == want and one["image"] == hs["image"], f"team {tid}'s photo file differs from the map"
+
+
+class TestV463PlayerShards:
+    """v4.63: a player card reads one player's rows from {folder}/NN.json instead of six league-wide files, and Players draws its
+    default view from players_slim_head_{season}.json first. Each is rebuilt here from its full file with the writer that made it;
+    any difference means a full file was rewritten without its split (re-run the script that writes it)."""
+
+    @staticmethod
+    def _rebuilt(tmp_path, folder, by_key, head=None):
+        from utils.store import write_app_player_shards
+        write_app_player_shards(folder, by_key, tmp_path, head=head)
+        return tmp_path / folder
+
+    @staticmethod
+    def _same(built, folder):
+        shipped = APP_DATA / folder
+        names = sorted(p.name for p in built.glob("*.json"))
+        assert sorted(p.name for p in shipped.glob("*.json")) == names, f"{folder}: shard files missing or left over"
+        for n in names:
+            assert json.loads((shipped / n).read_text(encoding="utf-8")) == json.loads((built / n).read_text(encoding="utf-8")), \
+                f"{folder}/{n} differs from its full file"
+
+    def test_the_shard_count_is_the_apps(self):
+        from utils.store import PLAYER_SHARDS
+        n = int(re.search(r"PLAYER_SHARDS:\s*(\d+)", APP_JS.read_text(encoding="utf-8")).group(1))
+        assert n == PLAYER_SHARDS, "js/config.js PLAYER_SHARDS differs from utils.store.PLAYER_SHARDS"
+
+    def test_trajectory_shards(self, tmp_path):
+        t = _load("trajectory.json")
+        self._same(self._rebuilt(tmp_path, "trajectory_by_player", {r["player_id"]: r for r in t["predictions"]}, {"_meta": t["_meta"]}),
+                   "trajectory_by_player")
+
+    def test_trajectory_detail_shards(self, tmp_path):
+        self._same(self._rebuilt(tmp_path, "trajectory_detail_by_ps", _load("trajectory_detail.json")), "trajectory_detail_by_ps")
+
+    def test_transfer_shards(self, tmp_path):
+        self._same(self._rebuilt(tmp_path, "player_transfers_by", _load("player_transfers.json")), "player_transfers_by")
+
+    def test_draft_shards(self, tmp_path):
+        self._same(self._rebuilt(tmp_path, "draft_players", _load("draft.json")["players"]), "draft_players")
+
+    @pytest.mark.parametrize("season", [2024, 2025, 2026])
+    def test_weekly_player_shards(self, tmp_path, season):
+        d = _load(f"weekly_players_{season}.json")
+        self._same(self._rebuilt(tmp_path, f"weekly_players/{season}", d["players"],
+                                 {k: d[k] for k in ("season", "weeks", "generated_at", "fields")}), f"weekly_players/{season}")
+
+    def test_live_player_shards(self, tmp_path):
+        d = json.loads((APP_DATA / "live_players_2026.json").read_text(encoding="utf-8"))
+        self._same(self._rebuilt(tmp_path, "live_players/2026", {p["player_id"]: p for p in d["players"] if p.get("player_id") is not None},
+                                 {k: d[k] for k in ("season", "through_week", "generated_at")}), "live_players/2026")
+
+    @pytest.mark.parametrize("season", [2016, 2025, 2026])
+    def test_players_head_is_the_slim_file_cut(self, tmp_path, season):
+        from utils.store import write_app_players_slim_head
+        slim = _load(f"players_slim_{season}.json")
+        players = [{k: v for k, v in zip(slim["fields"], r) if v != "~"} for r in slim["rows"]]
+        write_app_players_slim_head(season, players, slim, tmp_path)
+        name = f"players_slim_head_{season}.json"
+        assert _load(name) == json.loads((tmp_path / name).read_text(encoding="utf-8")), f"{name} is stale: re-run script 12"

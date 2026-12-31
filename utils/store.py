@@ -260,7 +260,46 @@ def write_app_players_slim(season: int, players: list, app_data: Path = APP_DATA
     from utils.json_utils import write_json   # the one writer: compact, NaN to null, allow_nan=False
     path = Path(app_data) / f"players_slim_{season}.json"
     write_json(path, rows, silent=True)
+    write_app_players_slim_head(season, players, rows, app_data)
     return path.stat().st_size
+
+
+# v4.63: Players drew nothing until the whole slim list had arrived (472 KB gzipped for 2026, 6.9 s on a throttled phone). The head
+# file is the rows that can appear in its default view: the top PLAYERS_HEAD_PER_GROUP of each position group by the app's
+# "best available" key (menuLeadRating: a to-date rating first, then the projection, then last season), ties at the cut kept. The
+# app draws from it, loads the full list behind it and redraws, so a row the head missed costs a moment, not a wrong list.
+PLAYERS_HEAD_PER_GROUP = 300
+
+
+def _lead_key(p: dict):
+    if p.get("live_rating") is not None:
+        return 1000 + p["live_rating"]
+    v = p.get("overall_rating")
+    return v if v is not None else p.get("rating_prev")
+
+
+def write_app_players_slim_head(season: int, players: list, slim: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """players_slim_head_{season}.json: the slim file's rows (same fields, same order) for the players who can appear in Players'
+    default view, plus total_rows. Returns the number of rows kept."""
+    from utils.json_utils import write_json
+    by_group = {}
+    for i, p in enumerate(players):
+        if p.get("rating_status") == "not_rated":
+            continue
+        by_group.setdefault(p.get("position_group"), []).append((_lead_key(p), i))
+    keep = set()
+    for rows in by_group.values():
+        keyed = sorted((t for t in rows if t[0] is not None), key=lambda t: -t[0])
+        if len(keyed) >= PLAYERS_HEAD_PER_GROUP:
+            cut = keyed[PLAYERS_HEAD_PER_GROUP - 1][0]
+            keep.update(i for k, i in keyed if k >= cut)
+        else:   # a short group: the app lists its players with no number after the rest, in file order (a stable sort)
+            keep.update(i for _, i in keyed)
+            keep.update([i for k, i in rows if k is None][:PLAYERS_HEAD_PER_GROUP - len(keyed)])
+    head = {"fields": slim["fields"], "total_rows": len(slim["rows"]), "per_group": PLAYERS_HEAD_PER_GROUP,
+            "rows": [r for i, r in enumerate(slim["rows"]) if i in keep]}
+    write_json(Path(app_data) / f"players_slim_head_{season}.json", head, silent=True)
+    return len(head["rows"])
 
 
 def write_app_game_marks(season: int, power_games: dict, app_data: Path = APP_DATA_DIR) -> int:
@@ -379,6 +418,27 @@ def write_app_power_games_by_team(season: int, power_games: dict, app_data: Path
     return len(keep)
 
 
+# v4.63: a player card read six league-wide files for one player's rows (trajectory, its detail, transfers, the draft, and the
+# season's weekly and live player files: 640 KB gzipped before the card drew and 1.7 MB after). Each is also written split by
+# player beside the full file, by the same call: {folder}/NN.json, NN = key % PLAYER_SHARDS, every shard written (empty ones
+# too) so none goes stale. The app's playerShardFile() names the same file. The full files stay: other screens read them whole.
+PLAYER_SHARDS = 64
+
+
+def write_app_player_shards(folder: str, by_key: dict, app_data: Path = APP_DATA_DIR, head: dict | None = None) -> int:
+    """{key: value} split into {folder}/NN.json = {**head, "players": {key: value}}, NN = int(key) % PLAYER_SHARDS. Every shard
+    is rewritten, so a key that left the full file leaves its shard. Returns the number of keys written."""
+    from utils.json_utils import write_json
+    out = Path(app_data) / folder
+    out.mkdir(parents=True, exist_ok=True)
+    buckets = [{} for _ in range(PLAYER_SHARDS)]
+    for key, value in by_key.items():
+        buckets[int(key) % PLAYER_SHARDS][str(key)] = value
+    for i, bucket in enumerate(buckets):
+        write_json(out / f"{i:02d}.json", {**(head or {}), "players": bucket}, silent=True)
+    return len(by_key)
+
+
 LIVE_TOP_PLAYERS = 25
 LIVE_TOP_FIELDS = ("player_id", "name", "team", "team_id", "position_group", "overall_rating")
 
@@ -399,6 +459,8 @@ def write_app_live(doc: dict, app_data: Path = APP_DATA_DIR) -> None:
     Path(app_data).mkdir(parents=True, exist_ok=True)
     for name, part in ((f"live_{season}.json", head), (f"live_players_{season}.json", players)):
         (Path(app_data) / name).write_text(json.dumps(part, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    write_app_player_shards(f"live_players/{season}", {p["player_id"]: p for p in players["players"] if p.get("player_id") is not None},
+                            app_data, head={k: players[k] for k in ("season", "through_week", "generated_at")})
 
 
 def read_app_live(season: int, app_data: Path = APP_DATA_DIR, *, players: bool = False) -> dict | None:

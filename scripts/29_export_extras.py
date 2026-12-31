@@ -46,7 +46,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils.json_utils import write_json  # noqa: E402
-from utils.store import APP_DATA_DIR, read_app_rosters, read_raw  # noqa: E402
+from utils.store import APP_DATA_DIR, read_app_rosters, read_raw, write_app_player_shards  # noqa: E402
 
 FIRST_SEASON, LAST_SEASON = 2008, 2026
 POLLS = {"AP Top 25": "ap", "Coaches Poll": "coaches", "Playoff Committee Rankings": "cfp"}
@@ -404,6 +404,7 @@ def main() -> None:
     rosters = {s: read_app_rosters(s) for s in sorted(seasons)}
     draft = build_draft(picks, athlete, roster_names({s: r for s, r in rosters.items() if r}))
     write_json(APP_DATA_DIR / "draft.json", draft, silent=True)
+    write_app_player_shards("draft_players", draft["players"], APP_DATA_DIR)   # v4.63: one player's pick, for his card
     print(f"  draft.json  {draft['picks']} picks, {draft['linked']} linked to a player ({draft['linked'] / max(1, draft['picks']):.1%}),"
           f" {draft['linked_by_name']} of them by name on the school's roster")
 
