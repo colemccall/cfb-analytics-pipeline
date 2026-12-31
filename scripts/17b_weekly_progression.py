@@ -62,7 +62,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils import opponent_strength as ostr  # noqa: E402
-from utils.store import fill_shutouts, write_app_player_shards, write_app_weekly_team_files  # noqa: E402
+from utils.store import fill_shutouts, write_app_player_shards, write_app_weekly_by_week, write_app_weekly_team_files  # noqa: E402
 from utils.seasons import REGULAR_SEASON_GAMES  # noqa: E402
 from utils.stat_agg import META_KEYS, parse_stat_data  # noqa: E402
 from utils.game_grades import MARGIN_CAP, SEASON_GAMES, conf_lookup, player_game_grade, team_game_grade  # noqa: E402,F401
@@ -349,6 +349,7 @@ def main() -> None:
     write_app_weekly_team_files(doc_t, APP_DATA)   # v4.48: one file per team beside weekly_teams_{season}.json, for a team page
     write_app_player_shards(f"weekly_players/{args.season}", doc_p["players"], APP_DATA,     # v4.63: one player's weeks, for his card
                             head={k: doc_p[k] for k in ("season", "weeks", "generated_at", "fields")})
+    write_app_weekly_by_week(doc_p, APP_DATA)      # v4.64: one week of every player, for Players' week view
 
 
 if __name__ == "__main__":

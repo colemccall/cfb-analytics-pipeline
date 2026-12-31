@@ -439,6 +439,25 @@ def write_app_player_shards(folder: str, by_key: dict, app_data: Path = APP_DATA
     return len(by_key)
 
 
+def write_app_weekly_by_week(doc: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """v4.64: weekly_players/{season}/wN.json, one file per week of weekly_players_{season}.json: {season, week, players:
+    {player_id: [rating, games]}} for every player with a row that week. Players' week view (#/players/ALL/wN) reads one of these
+    instead of the whole file (2026: 626 KB gzipped). Every week of doc["weeks"] is written. Returns the files written."""
+    from utils.json_utils import write_json
+    fields = doc["fields"]
+    iw, ir, ig = fields.index("week"), fields.index("rating"), fields.index("games")
+    out = Path(app_data) / "weekly_players" / str(doc["season"])
+    out.mkdir(parents=True, exist_ok=True)
+    by_week = {w: {} for w in doc["weeks"]}
+    for pid, rows in doc["players"].items():
+        for r in rows:
+            if r[iw] in by_week:
+                by_week[r[iw]][str(pid)] = [r[ir], r[ig]]
+    for w, players in by_week.items():
+        write_json(out / f"w{w}.json", {"season": doc["season"], "week": w, "players": players}, silent=True)
+    return len(by_week)
+
+
 LIVE_TOP_PLAYERS = 25
 LIVE_TOP_FIELDS = ("player_id", "name", "team", "team_id", "position_group", "overall_rating")
 

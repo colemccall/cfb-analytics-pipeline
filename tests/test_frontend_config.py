@@ -67,7 +67,10 @@ def test_every_file_the_menu_loads_carries_the_release():
     version = re.search(r'VERSION:\s*"([^"]+)"', APP_JS.read_text(encoding="utf-8")).group(1)
     menu = (APP / "menu.html").read_text(encoding="utf-8")
     loads = re.findall(r'(?:src|href)="((?:js|css)/[^"?]+)(?:\?v=([^"]*))?"', menu)
-    assert len(loads) > 30, "menu.html loads fewer files than expected"
+    # Every local script and stylesheet tag was read (v4.64: a fixed floor of 30 broke when What If and Research began loading their
+    # code on demand; what it guarded was the pattern matching nothing).
+    tags = len(re.findall(r'<script src="js/', menu)) + len(re.findall(r'<link rel="stylesheet" href="css/', menu))
+    assert tags >= 20 and len(loads) == tags, f"read {len(loads)} of menu.html's {tags} local script and stylesheet tags"
     stale = [f"{f} ?v={v or '(none)'}" for f, v in loads if v != version]
     assert not stale, f"not loaded as ?v={version}: {stale}"
 

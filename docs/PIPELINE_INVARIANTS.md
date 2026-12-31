@@ -296,6 +296,7 @@ one fails the suite):
 | `player_transfers_by/NN.json` (v4.63) | `player_transfers.json` | script 12 |
 | `draft_players/NN.json` (v4.63) | `draft.json` (`players`) | script 29 |
 | `weekly_players/{season}/NN.json` (v4.63) | `weekly_players_{season}.json` | script 17b |
+| `weekly_players/{season}/wN.json` (v4.64; one week, `{player_id: [rating, games]}`) | `weekly_players_{season}.json` | script 17b, `utils.store.write_app_weekly_by_week` |
 | `live_players/{season}/NN.json` (v4.63) | `live_players_{season}.json` | scripts 17 and refresh_earned, `utils.store.write_app_live` |
 | `players_slim_head_{season}.json` (v4.63; top 300 per position group by best available) | `players_slim_{season}.json` | script 12, `utils.store.write_app_players_slim_head` (called by `write_app_players_slim`) |
 | `schedules_slim_{season}.json` (v4.49) | `schedules_{season}.json` | script 12, `utils.store.write_app_schedules_slim` |

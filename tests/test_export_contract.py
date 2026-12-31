@@ -1115,8 +1115,8 @@ class TestV463PlayerShards:
     @staticmethod
     def _same(built, folder):
         shipped = APP_DATA / folder
-        names = sorted(p.name for p in built.glob("*.json"))
-        assert sorted(p.name for p in shipped.glob("*.json")) == names, f"{folder}: shard files missing or left over"
+        names = sorted(p.name for p in built.glob("[0-9][0-9].json"))      # the split files; v4.64's wN.json week files sit beside some
+        assert sorted(p.name for p in shipped.glob("[0-9][0-9].json")) == names, f"{folder}: shard files missing or left over"
         for n in names:
             assert json.loads((shipped / n).read_text(encoding="utf-8")) == json.loads((built / n).read_text(encoding="utf-8")), \
                 f"{folder}/{n} differs from its full file"
@@ -1159,3 +1159,20 @@ class TestV463PlayerShards:
         write_app_players_slim_head(season, players, slim, tmp_path)
         name = f"players_slim_head_{season}.json"
         assert _load(name) == json.loads((tmp_path / name).read_text(encoding="utf-8")), f"{name} is stale: re-run script 12"
+
+
+class TestV464WeeklyByWeek:
+    """v4.64: weekly_players/{season}/wN.json, one week of every player for Players' week view, rebuilt from the full weekly file
+    with its writer. A difference means weekly_players_{season}.json was rewritten without them (re-run script 17b)."""
+
+    @pytest.mark.parametrize("season", [2024, 2025, 2026])
+    def test_week_files_are_the_weekly_file_cut(self, tmp_path, season):
+        from utils.store import write_app_weekly_by_week
+        d = _load(f"weekly_players_{season}.json")
+        write_app_weekly_by_week(d, tmp_path)
+        built = tmp_path / "weekly_players" / str(season)
+        shipped = APP_DATA / "weekly_players" / str(season)
+        want = sorted(p.name for p in built.glob("w*.json"))
+        assert sorted(p.name for p in shipped.glob("w*.json")) == want, "a week file is missing or left over"
+        for n in want:
+            assert json.loads((shipped / n).read_text(encoding="utf-8")) == json.loads((built / n).read_text(encoding="utf-8")), f"{season}/{n} is stale"
