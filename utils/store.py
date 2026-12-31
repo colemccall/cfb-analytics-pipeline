@@ -343,7 +343,40 @@ def write_app_weekly_team_files(doc: dict, app_data: Path = APP_DATA_DIR) -> int
     for tid, team in teams.items():
         write_json(folder / f"{tid}.json", {"season": doc["season"], "weeks": doc.get("weeks"), "generated_at": doc.get("generated_at"),
                                             "n_teams": len(teams), "team": team}, silent=True)
+    write_app_weekly_ranks(doc, app_data)
     return len(teams)
+
+
+WEEKLY_RANK_FIELDS = ("week", "w", "l", "head", "power", "blend", "earned")
+
+
+def write_app_weekly_ranks(doc: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """v4.61: weekly_ranks_{season}.json, the seven fields of weekly_teams_{season}.json that Rankings reads to rank every team after a
+    week (and that Players reads only for the list of weeks), written beside it by the same call: {season, weeks, generated_at,
+    fields, teams: {team_id: [[week, w, l, head, power, blend, earned], ...]}}. Rankings read the whole 0.73 MB file (2026) for them.
+    Returns the bytes written."""
+    from utils.json_utils import write_json
+    teams = {tid: [[r.get(f) for f in WEEKLY_RANK_FIELDS] for r in team.get("weeks", [])] for tid, team in doc.get("teams", {}).items()}
+    path = Path(app_data) / f"weekly_ranks_{doc['season']}.json"
+    write_json(path, {"season": doc["season"], "weeks": doc.get("weeks"), "generated_at": doc.get("generated_at"),
+                      "fields": list(WEEKLY_RANK_FIELDS), "teams": teams}, silent=True)
+    return path.stat().st_size
+
+
+def write_app_power_games_by_team(season: int, power_games: dict, app_data: Path = APP_DATA_DIR) -> int:
+    """v4.61: power_games/{season}/{team_id}.json, one team's list from power_games_{season}.json, written beside it by the same call.
+    Rankings' side panel shows one team's games and read every team's (0.35 MB for 2026). Teams no longer in the file lose theirs.
+    Returns the number written."""
+    from utils.json_utils import write_json
+    folder = Path(app_data) / "power_games" / str(season)
+    folder.mkdir(parents=True, exist_ok=True)
+    keep = {str(t) for t in power_games}
+    for old in folder.glob("*.json"):
+        if old.stem not in keep:
+            old.unlink()
+    for tid, games in power_games.items():
+        write_json(folder / f"{tid}.json", games, silent=True)
+    return len(keep)
 
 
 LIVE_TOP_PLAYERS = 25

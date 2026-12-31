@@ -1017,6 +1017,22 @@ class TestV447DerivedFiles:
         assert _load("story_sources.json") == json.loads(json.dumps(x29.build_story_sources(APP_DATA))), \
             "story_sources.json is stale: re-run scripts/29_export_extras.py"
 
+    @pytest.mark.parametrize("season", [2024, 2025, 2026])
+    def test_weekly_ranks_are_the_weekly_file_cut_to_seven_fields(self, season):
+        full, slim = _load(f"weekly_teams_{season}.json"), _load(f"weekly_ranks_{season}.json")
+        assert slim["weeks"] == full["weeks"] and set(slim["teams"]) == set(full["teams"])
+        for tid, team in full["teams"].items():
+            want = [[r.get(f) for f in slim["fields"]] for r in team["weeks"]]
+            assert slim["teams"][tid] == want, f"team {tid}: weekly_ranks_{season}.json differs from weekly_teams_{season}.json"
+
+    @pytest.mark.parametrize("season", [2016, 2025, 2026])
+    def test_power_games_by_team_are_the_season_file(self, season):
+        full = _load(f"power_games_{season}.json")
+        folder = APP_DATA / "power_games" / str(season)
+        assert {p.stem for p in folder.glob("*.json")} == set(full), "a team's power-games file is missing or left over"
+        for tid, games in full.items():
+            assert json.loads((folder / f"{tid}.json").read_text(encoding="utf-8")) == games, f"team {tid}: per-team file is stale"
+
     @pytest.mark.parametrize("season", [2016, 2025, 2026])
     def test_game_marks_are_the_flagged_power_games(self, season):
         pg = _load(f"power_games_{season}.json")

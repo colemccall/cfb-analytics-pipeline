@@ -289,6 +289,8 @@ one fails the suite):
 | `story_sources.json` (v4.47) | `trajectory.json`, `recruiting_roi.json`, `team_performance.json`, `players_{season}.json` | script 29 (run it after 13-15 and 12) |
 | `live_{season}.json` `top_players` (v4.48) | `live_players_{season}.json` (best 25 by rating) | `utils.store.write_app_live`; `read_app_live(players=True)` drops it |
 | `weekly_teams/{season}/{team_id}.json` (v4.48) | `weekly_teams_{season}.json` | scripts 17b and refresh_earned, `utils.store.write_app_weekly_team_files` |
+| `weekly_ranks_{season}.json` (v4.61) | `weekly_teams_{season}.json` (seven fields) | scripts 17b and refresh_earned, `utils.store.write_app_weekly_ranks` (called by `write_app_weekly_team_files`) |
+| `power_games/{season}/{team_id}.json` (v4.61) | `power_games_{season}.json` | script 12, `utils.store.write_app_power_games_by_team` |
 | `schedules_slim_{season}.json` (v4.49) | `schedules_{season}.json` | script 12, `utils.store.write_app_schedules_slim` |
 | `headshots/{season}/{team_id}.json` (v4.49) | `headshots.json` cut to `rosters/{season}/` | script 19 and `write_app_rosters` for that season, `utils.store.write_app_team_headshots` |
 
